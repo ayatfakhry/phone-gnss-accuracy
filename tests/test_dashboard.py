@@ -18,9 +18,11 @@ def s1():
 
 def test_values_come_from_the_files():
     d, s = data.load(), s1()
+    v2 = json.loads((ROOT / "results/v0.2/summary.json").read_text())
     for env in ("open", "urban"):
         for m in ("chipset", "spp_l1"):
-            assert d["headline"][f"{env}_{m}"]["value"] == round(s["by_environment"][env][m]["median"], 2)
+            assert d["headline"][f"{env}_{m}"]["value"] == round(v2["by_environment"][env][m]["median"], 2)
+            assert d["headline"][f"{env}_{m}"]["source"].startswith("results/v0.2/summary.json")
     assert d["matched"]["pairs"]["value"] == s["matched"]["pairs"]
     assert d["counts"]["device_runs"]["value"] == len(s["sessions"]) == len(d["runs"])
     assert [r["spp_l1"] for r in d["runs"]] == [r["spp_l1"] for r in s["sessions"]]
@@ -77,7 +79,7 @@ def test_streamlit_app_runs():
     t = pytest.importorskip("streamlit.testing.v1")
     at = t.AppTest.from_file(str(ROOT / "dashboard/app.py"), default_timeout=120).run()
     assert not at.exception
-    s = s1()
+    s = json.loads((ROOT / "results/v0.2/summary.json").read_text())
     assert at.metric[0].value == f"{s['by_environment']['open']['chipset']['median']:.2f} m"
     assert at.metric[3].value == f"{s['by_environment']['urban']['spp_l1']['median']:.2f} m"
     at.radio[0].set_value("urban").run()
