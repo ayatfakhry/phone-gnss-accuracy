@@ -65,7 +65,7 @@
     f2(H.open_spp_l1.value) + " m</b>: worse on most drives, but steadier on the drive where the phone's own fix broke down.";
   $("ruler-src").innerHTML = "Median of per-run horizontal RMS error. " + src(H.open_chipset, H.open_spp_l1, H.urban_chipset, H.urban_spp_l1);
   $("status").innerHTML = D.v02_present
-    ? "These are the v0.1 numbers. The v0.2 rerun is in, and its pre-registered checks are evaluated <a href=\"#rerun\">below</a>."
+    ? "These are the v0.2 numbers. The sections further down show the v0.1 run, and the pre-registered checks for the rerun are evaluated <a href=\"#rerun\">below</a>."
     : "These are the numbers from the first run (v0.1). A code review found defects that affect the raw solution; they are fixed in v0.2 and the rerun is pending. <a href=\"#review\">What was found</a>.";
 
   (function ruler() {
