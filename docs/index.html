@@ -1,0 +1,517 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How far off is a phone's position? Smartphone GNSS against survey-grade truth</title>
+<meta name="description" content="Phone GNSS fixes and an independent raw-measurement solution, measured against a NovAtel SPAN reference on Google's Android raw GNSS drives.">
+<meta property="og:title" content="How far off is a phone's position?">
+<meta property="og:description" content="Smartphone GNSS fixes and a raw-measurement solution, measured against survey-grade truth on Google's Android raw GNSS drives. Open source, every number traceable to a result file.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://ayatfakhry.github.io/phone-gnss-accuracy/">
+<meta property="og:image" content="https://ayatfakhry.github.io/phone-gnss-accuracy/social-card.png">
+<meta name="twitter:card" content="summary_large_image">
+<style>:root {
+  color-scheme: light;
+  --page: #eef1f5;
+  --surface: #ffffff;
+  --ink: #142033;
+  --ink-2: #44516a;
+  --ink-3: #66728a;
+  --rule: #d6dce6;
+  --tape: #f7d54a;
+  --chip: #00897b;
+  --raw: #c2571a;
+  --gps: #5b6bb5;
+  --pass: #1d7a3a;
+  --fail: #b3261e;
+  --sans: "Avenir Next", Avenir, "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 64px; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+body { margin: 0; background: var(--page); color: var(--ink); font: 16px/1.6 var(--sans); font-variant-numeric: tabular-nums; }
+a { color: #1f4f9a; text-underline-offset: 3px; }
+:focus-visible { outline: 3px solid var(--tape); outline-offset: 2px; }
+.wrap { max-width: 1100px; margin: 0 auto; padding: 0 24px; }
+.measure { max-width: 66ch; }
+
+.top { position: sticky; top: 0; z-index: 5; background: var(--ink); }
+.top .wrap { display: flex; align-items: center; justify-content: space-between; gap: 24px; height: 52px; }
+.brand { color: #fff; font-weight: 700; white-space: nowrap; text-decoration: none; letter-spacing: .01em; }
+.top nav { display: flex; gap: 20px; overflow-x: auto; scrollbar-width: none; }
+.top nav a { color: #c9d2e2; text-decoration: none; font-size: .9rem; white-space: nowrap; }
+.top nav a:hover { color: #fff; }
+
+h1, h2 { font-weight: 700; letter-spacing: -.015em; line-height: 1.1; margin: 0 0 .45em; }
+h1 { font-size: clamp(2.2rem, 5.4vw, 3.6rem); max-width: 16ch; }
+h2 { font-size: clamp(1.45rem, 3vw, 1.95rem); }
+p { margin: 0 0 1em; }
+.kicker { color: var(--ink-3); margin: 0 0 14px; }
+.lede { font-size: 1.16rem; color: var(--ink-2); }
+.lede b { color: var(--ink); }
+.small { font-size: .88rem; color: var(--ink-3); }
+.src { font-size: .78rem; color: var(--ink-3); margin: 6px 0 0; }
+.src code, footer code { font-size: .76rem; background: #e2e7ef; padding: 0 4px; border-radius: 3px; }
+
+.hero { padding: 54px 0 34px; }
+.ruler-fig { margin: 30px 0 18px; }
+.ruler { background: var(--surface); border-radius: 8px; padding: 12px 14px 4px; box-shadow: inset 0 0 0 1px var(--rule); }
+.ruler svg, .chart svg { display: block; width: 100%; height: auto; }
+.status { border-left: 4px solid var(--tape); padding: 6px 0 6px 14px; color: var(--ink-2); }
+
+section { padding: 54px 0; border-top: 1px solid var(--rule); }
+.chart { position: relative; background: var(--surface); border-radius: 8px; padding: 14px 14px 6px; box-shadow: inset 0 0 0 1px var(--rule); }
+svg text { fill: var(--ink-3); font: 11.5px var(--sans); }
+svg .lbl { fill: var(--ink-2); }
+svg .strong { fill: var(--ink); font-weight: 600; }
+svg .grid { stroke: #e6eaf0; }
+svg .base { stroke: #aab4c3; }
+svg .hit { fill: transparent; cursor: default; }
+
+.legend { display: flex; flex-wrap: wrap; gap: 6px 22px; font-size: .86rem; color: var(--ink-2); margin: 10px 2px 0; }
+.legend span { display: inline-flex; align-items: center; gap: 8px; }
+.key { display: inline-block; width: 11px; height: 11px; border-radius: 50%; }
+.key.chip { background: var(--chip); }
+.key.raw { background: var(--raw); }
+.key.gps { background: var(--gps); }
+.key.line { width: 20px; height: 2px; border-radius: 1px; }
+
+.audit { list-style: none; padding: 0; margin: 26px 0 0; display: grid; gap: 0; }
+.audit li { display: grid; grid-template-columns: 3.2rem minmax(0, 1fr); gap: 4px 14px; padding: 16px 0; border-top: 1px solid var(--rule); }
+.audit .id { font-weight: 700; color: var(--ink-3); }
+.audit h3 { font-size: 1.02rem; margin: 0; }
+.audit p { margin: 4px 0 0; color: var(--ink-2); }
+.audit .ev { font-size: .84rem; color: var(--ink-3); }
+
+.prereg { list-style: none; padding: 0; margin: 22px 0; }
+.prereg li { display: grid; grid-template-columns: 3.2rem minmax(0, 1fr) auto; gap: 4px 14px; align-items: baseline; padding: 12px 0; border-top: 1px solid var(--rule); }
+.prereg .id { font-weight: 700; color: var(--ink-3); }
+.prereg .detail { grid-column: 2 / 4; font-size: .86rem; color: var(--ink-3); }
+.pill { font-size: .8rem; font-weight: 600; padding: 1px 10px; border-radius: 999px; border: 1px solid currentColor; white-space: nowrap; }
+.pill.pending { color: var(--ink-3); }
+.pill.pass { color: var(--pass); }
+.pill.fail, .pill.not-evaluable { color: var(--fail); }
+
+.filters { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 22px; margin: 18px 0 14px; font-size: .92rem; color: var(--ink-2); }
+.filters select { font: inherit; padding: 5px 8px; border: 1px solid #b9c3d1; border-radius: 6px; background: var(--surface); color: var(--ink); margin-left: 6px; }
+.count { color: var(--ink-3); }
+.table-wrap { overflow-x: auto; background: var(--surface); border-radius: 8px; box-shadow: inset 0 0 0 1px var(--rule); }
+table { border-collapse: collapse; width: 100%; font-size: .9rem; }
+th, td { padding: 9px 12px; text-align: left; border-bottom: 1px solid #edf0f4; white-space: nowrap; }
+th { font-weight: 600; color: var(--ink-2); cursor: pointer; user-select: none; }
+th[aria-sort="ascending"]::after { content: " \25B4"; }
+th[aria-sort="descending"]::after { content: " \25BE"; }
+.num { text-align: right; }
+tbody tr:hover { background: #f5f7fa; }
+
+.two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 48px; }
+.plain { padding-left: 1.1em; margin: 0 0 1.4em; color: var(--ink-2); }
+.plain li { margin-bottom: .5em; }
+.compare { margin-top: 10px; }
+
+footer { border-top: 1px solid var(--rule); padding: 26px 0 40px; color: var(--ink-3); font-size: .88rem; }
+
+.tip { position: fixed; z-index: 10; pointer-events: none; background: var(--ink); color: #fff; font-size: .82rem; line-height: 1.4; padding: 7px 10px; border-radius: 6px; max-width: 280px; box-shadow: 0 4px 14px rgba(20, 32, 51, .25); }
+
+@media (max-width: 760px) {
+  .two { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .hero { padding-top: 36px; }
+  .wrap { padding: 0 16px; }
+  .chart { overflow-x: auto; }
+  .chart svg { min-width: 680px; }
+  .src code { word-break: break-all; }
+}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <a class="brand" href="#top">phone-gnss-accuracy</a>
+  <nav aria-label="Sections">
+    <a href="#runs">Run by run</a><a href="#burst">When the fix breaks</a><a href="#galileo">Galileo</a>
+    <a href="#review">Code review</a><a href="#rerun">Rerun checks</a><a href="#table">All runs</a>
+    <a href="#method">Method</a><a href="https://github.com/ayatfakhry/phone-gnss-accuracy">Code</a>
+  </nav>
+</div></header>
+
+<main id="top">
+<header class="hero"><div class="wrap">
+  <p class="kicker" id="kicker"></p>
+  <h1>How far off is a phone's position?</h1>
+  <p class="lede measure" id="lede"></p>
+  <figure class="ruler-fig">
+    <div id="ruler" class="ruler" role="img"></div>
+    <figcaption class="legend">
+      <span><i class="key chip"></i>The phone's own fix (chipset)</span>
+      <span><i class="key raw"></i>This project's solution from raw L1 pseudoranges</span>
+    </figcaption>
+    <p class="src" id="ruler-src"></p>
+  </figure>
+  <p class="status measure" id="status"></p>
+</div></header>
+
+<section id="runs"><div class="wrap">
+  <h2>Run by run, at the same moments</h2>
+  <p class="measure" id="runs-text"></p>
+  <div class="chart" id="dumbbell"></div>
+  <div class="legend">
+    <span><i class="key chip"></i>Chipset RMS</span>
+    <span><i class="key raw"></i>Raw L1 solution RMS</span>
+  </div>
+  <p class="src" id="runs-src"></p>
+</div></section>
+
+<section id="burst"><div class="wrap">
+  <h2>When the phone's own fix breaks</h2>
+  <p class="measure" id="burst-text"></p>
+  <div class="chart" id="trace"></div>
+  <div class="legend">
+    <span><i class="key chip line"></i>Chipset horizontal error</span>
+    <span><i class="key raw line"></i>Raw L1 solution horizontal error</span>
+  </div>
+  <p class="src" id="burst-src"></p>
+</div></section>
+
+<section id="galileo"><div class="wrap">
+  <h2>Does adding Galileo help?</h2>
+  <p class="measure" id="gal-text"></p>
+  <div class="chart" id="slope"></div>
+  <div class="legend">
+    <span><i class="key gps"></i>GPS only</span>
+    <span><i class="key raw"></i>GPS and Galileo</span>
+  </div>
+  <p class="src" id="gal-src"></p>
+</div></section>
+
+<section id="review"><div class="wrap">
+  <h2>What a line-by-line code review found</h2>
+  <p class="measure">Every number above comes from the first run of the pipeline (v0.1). Reviewing the code before publishing turned up the defects below. They are fixed in v0.2, each with a test that fails on the old behaviour. The comparison between the phone's fix and the raw solution survives, with the raw solution expected to improve; the carrier-smoothed and ionosphere-free results of v0.1 do not, so they are not shown on this page.</p>
+  <ol class="audit" id="audit"></ol>
+</div></section>
+
+<section id="rerun"><div class="wrap">
+  <h2>Checks written before the rerun</h2>
+  <p class="measure">What the v0.2 run should show was written down before it happened, in <a href="https://github.com/ayatfakhry/phone-gnss-accuracy/blob/main/PREREGISTRATION.md">PREREGISTRATION.md</a>. This section evaluates the checks from the v0.2 result files as soon as they exist, and reports failures the same way as passes.</p>
+  <ul class="prereg" id="prereg"></ul>
+  <div id="compare"></div>
+</div></section>
+
+<section id="table"><div class="wrap">
+  <h2>All device-runs</h2>
+  <div class="filters" role="group" aria-label="Filter runs">
+    <label>Environment <select id="f-env"><option value="">All</option><option value="open">Open sky (Mountain View)</option><option value="urban">Urban (San Francisco)</option></select></label>
+    <label>Phone <select id="f-dev"><option value="">All</option></select></label>
+    <span class="count" id="f-count" aria-live="polite"></span>
+  </div>
+  <div class="table-wrap">
+    <table id="runs-table">
+      <thead><tr>
+        <th scope="col" data-k="session">Drive</th><th scope="col" data-k="device_label">Phone</th>
+        <th scope="col" data-k="chipset" class="num">Chipset RMS (m)</th><th scope="col" data-k="spp_l1" class="num">Raw L1 RMS (m)</th>
+        <th scope="col" data-k="fix_rate" class="num">Raw solution availability</th><th scope="col" data-k="sats_l1" class="num">Median satellites used</th>
+      </tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+  <p class="small">A dash means the run has no usable comparison for that column: the chipset log is missing or partial, or the drive's reference could not be time-aligned. Those runs are left out rather than patched. Click a column heading to sort.</p>
+</div></section>
+
+<section id="method"><div class="wrap two">
+  <div>
+    <h2>Method</h2>
+    <ul class="plain" id="method-list">
+      <li>RINEX 3 raw measurements from the phones, GPS and Galileo, L1/E1 code pseudoranges, signal strength of at least 22 dB-Hz.</li>
+      <li>Satellite orbits and clocks from the daily broadcast navigation file, evaluated at the transmit time with the Earth-rotation correction.</li>
+      <li>Weighted least squares per epoch: weights from signal strength and elevation, 10 degree elevation mask, one receiver clock per constellation, outlier exclusion, Saastamoinen troposphere. Version 0.2 adds the Klobuchar ionosphere model and the corrections listed in the code review.</li>
+      <li>Errors in a local east-north-up frame against the 10 Hz NovAtel SPAN reference, linearly interpolated. Per-run root-mean-square error; medians across runs are upper medians, so each one is a real run.</li>
+    </ul>
+  </div>
+  <div>
+    <h2>Limits</h2>
+    <ul class="plain">
+      <li>Broadcast orbits and clocks, single-frequency code only: no RTK, no carrier ambiguity resolution, no sensor fusion. The raw-solution numbers describe exactly this setup.</li>
+      <li>The phone's own fix is a black box; fixes with any quality flag of one or more are accepted.</li>
+      <li>Only six urban device-runs, on one day, so the urban medians are thin.</li>
+      <li>The Mi 8 chipset logs hold far fewer fixes than the Pixel logs, so its matched comparisons rest on fewer points.</li>
+    </ul>
+    <h2>Data</h2>
+    <p class="small">Google, Android smartphones high accuracy GNSS datasets, CC BY 4.0. Fu, Khider and van Diggelen, "Android Raw GNSS Measurement Datasets for Precise Positioning," ION GNSS+ 2020, pp. 1925-1937, doi:10.33012/2020.17628. No dataset files are redistributed in the repository.</p>
+  </div>
+</div></section>
+</main>
+
+<footer><div class="wrap">
+  <p><a href="https://github.com/ayatfakhry/phone-gnss-accuracy">Source code, tests and result files</a>. Page built from <code>results/</code> by <code>dashboard/build.py</code>, version 0.2.0.</p>
+</div></footer>
+
+<div class="tip" id="tip" role="status" aria-live="polite" hidden></div>
+<script id="data" type="application/json">{"title":"Smartphone GNSS accuracy against survey-grade truth","counts":{"sessions":{"value":17,"source":"results/v0.1/summary.json :: n_sessions"},"device_runs":{"value":39,"source":"results/v0.1/summary.json :: n_device_runs"},"devices":["Pixel 4","Pixel 4 XL","Pixel 4 XL (modded antenna)","Xiaomi Mi 8"]},"headline":{"open_chipset":{"value":1.71,"source":"results/v0.1/summary.json :: by_environment.open.chipset.median"},"open_chipset_n":{"value":26,"source":"results/v0.1/summary.json :: by_environment.open.chipset.n"},"open_spp_l1":{"value":5.09,"source":"results/v0.1/summary.json :: by_environment.open.spp_l1.median"},"open_spp_l1_n":{"value":31,"source":"results/v0.1/summary.json :: by_environment.open.spp_l1.n"},"urban_chipset":{"value":1.86,"source":"results/v0.1/summary.json :: by_environment.urban.chipset.median"},"urban_chipset_n":{"value":6,"source":"results/v0.1/summary.json :: by_environment.urban.chipset.n"},"urban_spp_l1":{"value":6.07,"source":"results/v0.1/summary.json :: by_environment.urban.spp_l1.median"},"urban_spp_l1_n":{"value":6,"source":"results/v0.1/summary.json :: by_environment.urban.spp_l1.n"}},"matched":{"pairs":{"value":50067,"source":"results/v0.1/summary.json :: matched.pairs"},"runs":{"value":32,"source":"results/v0.1/summary.json :: matched.runs"},"chipset_median_rms":{"value":1.72,"source":"results/v0.1/summary.json :: matched.chipset_median_rms"},"chipset_median_p95":{"value":3.065,"source":"results/v0.1/summary.json :: matched.chipset_median_p95"},"spp_l1_median_rms":{"value":5.42,"source":"results/v0.1/summary.json :: matched.spp_l1_median_rms"},"spp_l1_median_p95":{"value":9.568,"source":"results/v0.1/summary.json :: matched.spp_l1_median_p95"}},"fix_rate":{"min":{"value":92.9,"source":"results/v0.1/summary.json :: fix_rate_l1.min"},"max":{"value":100.0,"source":"results/v0.1/summary.json :: fix_rate_l1.max"}},"runs":[{"session":"2020-05-14-US-MTV-1","date":"2020-05-14","drive":"US-MTV-1","device":"Pixel4","device_label":"Pixel 4","short":"Pixel 4","env":"open","chipset":0.9948146580273384,"spp_l1":4.128935706360863,"smoothed":4.217859816143569,"iono_free":11.843556016819251,"matched_n":1730,"matched_chipset":0.9954791207334139,"matched_spp":4.126757750489368,"fix_rate":0.9983,"sats_l1":13,"sats_if":7},{"session":"2020-05-14-US-MTV-1","date":"2020-05-14","drive":"US-MTV-1","device":"Pixel4XLModded","device_label":"Pixel 4 XL (modded antenna)","short":"Pixel 4 XL mod","env":"open","chipset":2.0244189353757602,"spp_l1":5.088309252195321,"smoothed":5.088257908887317,"iono_free":18.767171271789692,"matched_n":1739,"matched_chipset":2.0256384724767282,"matched_spp":5.097395711123583,"fix_rate":0.9966,"sats_l1":11,"sats_if":6},{"session":"2020-05-14-US-MTV-2","date":"2020-05-14","drive":"US-MTV-2","device":"Pixel4","device_label":"Pixel 4","short":"Pixel 4","env":"open","chipset":1.3014093040907586,"spp_l1":3.8151279356105507,"smoothed":3.8335729243747325,"iono_free":10.085826984455808,"matched_n":1763,"matched_chipset":1.301241327392902,"matched_spp":3.817844243929573,"fix_rate":0.9989,"sats_l1":15,"sats_if":8},{"session":"2020-05-14-US-MTV-2","date":"2020-05-14","drive":"US-MTV-2","device":"Pixel4XLModded","device_label":"Pixel 4 XL (modded antenna)","short":"Pixel 4 XL mod","env":"open","chipset":2.3601050483023758,"spp_l1":6.46422400548883,"smoothed":6.46422400548883,"iono_free":11.427923301088562,"matched_n":555,"matched_chipset":2.3927580471819647,"matched_spp":6.448223803625616,"fix_rate":0.9292,"sats_l1":14,"sats_if":7},{"session":"2020-05-21-US-MTV-1","date":"2020-05-21","drive":"US-MTV-1","device":"Pixel4","device_label":"Pixel 4","short":"Pixel 4","env":"open","chipset":2.17220392662833,"spp_l1":5.0043376267918696,"smoothed":5.041701000855117,"iono_free":24.960821154179747,"matched_n":2022,"matched_chipset":2.174170511660574,"matched_spp":4.99744350893479,"fix_rate":0.9961,"sats_l1":12,"sats_if":6},{"session":"2020-05-21-US-MTV-1","date":"2020-05-21","drive":"US-MTV-1","device":"Pixel4XL","device_label":"Pixel 4 XL","short":"Pixel 4 XL","env":"open","chipset":1.6149812237048726,"spp_l1":4.88505612134777,"smoothed":4.920288249462085,"iono_free":17.72646920728457,"matched_n":2665,"matched_chipset":1.6145570123930213,"matched_spp":4.974667992196829,"fix_rate":0.9978,"sats_l1":13,"sats_if":7},{"session":"2020-05-21-US-MTV-2","date":"2020-05-21","drive":"US-MTV-2","device":"Pixel4","device_label":"Pixel 4","short":"Pixel 4","env":"open","chipset":1.7129908795946216,"spp_l1":4.657820262089248,"smoothed":4.657820262089248,"iono_free":14.504999397127847,"matched_n":1959,"matched_chipset":1.713082123838299,"matched_spp":4.65280108611458,"fix_rate":0.9995,"sats_l1":13,"sats_if":8},{"session":"2020-05-21-US-MTV-2","date":"2020-05-21","drive":"US-MTV-2","device":"Pixel4XL","device_label":"Pixel 4 XL","short":"Pixel 4 XL","env":"open","chipset":1.3188728241781817,"spp_l1":3.91649433094166,"smoothed":3.91649433094166,"iono_free":10.795884948618665,"matched_n":1787,"matched_chipset":1.3188728241781817,"matched_spp":3.9181269640219503,"fix_rate":0.9994,"sats_l1":13,"sats_if":8},{"session":"2020-05-29-US-MTV-1","date":"2020-05-29","drive":"US-MTV-1","device":"Pixel4","device_label":"Pixel 4","short":"Pixel 4","env":"open","chipset":1.6980312108145195,"spp_l1":4.6965158862357645,"smoothed":4.700824463532172,"iono_free":15.300526297237793,"matched_n":1878,"matched_chipset":1.7072017769061447,"matched_spp":4.686294679303982,"fix_rate":0.9822,"sats_l1":13,"sats_if":6},{"session":"2020-05-29-US-MTV-1","date":"2020-05-29","drive":"US-MTV-1","device":"Pixel4XL","device_label":"Pixel 4 XL","short":"Pixel 4 XL","env":"open","chipset":2.2611756091008717,"spp_l1":4.119321448838531,"smoothed":4.124877954289292,"iono_free":null,"matched_n":1906,"matched_chipset":2.2627767167920054,"matched_spp":4.1151075846062755,"fix_rate":0.999,"sats_l1":14,"sats_if":null},{"session":"2020-05-29-US-MTV-1","date":"2020-05-29","drive":"US-MTV-1","device":"Pixel4XLModded","device_label":"Pixel 4 XL (modded antenna)","short":"Pixel 4 XL mod","env":"open","chipset":1.5836266564518695,"spp_l1":4.76928438598502,"smoothed":4.8168230648565356,"iono_free":18.307747379992232,"matched_n":1918,"matched_chipset":1.5814145355879077,"matched_spp":4.616064170643611,"fix_rate":0.9969,"sats_l1":14,"sats_if":7},{"session":"2020-05-29-US-MTV-2","date":"2020-05-29","drive":"US-MTV-2","device":"Pixel4","device_label":"Pixel 4","short":"Pixel 4","env":"open","chipset":null,"spp_l1":null,"smoothed":null,"iono_free":null,"matched_n":0,"matched_chipset":null,"matched_spp":null,"fix_rate":0.999,"sats_l1":16,"sats_if":7},{"session":"2020-05-29-US-MTV-2","date":"2020-05-29","drive":"US-MTV-2","device":"Pixel4XL","device_label":"Pixel 4 XL","short":"Pixel 4 XL","env":"open","chipset":null,"spp_l1":null,"smoothed":null,"iono_free":null,"matched_n":0,"matched_chipset":null,"matched_spp":null,"fix_rate":0.9995,"sats_l1":16,"sats_if":7},{"session":"2020-06-04-US-MTV-1","date":"2020-06-04","drive":"US-MTV-1","device":"Pixel4","device_label":"Pixel 4","short":"Pixel 4","env":"open","chipset":1.5052460914689085,"spp_l1":6.095005742503069,"smoothed":6.092082575525361,"iono_free":12.646398691055351,"matched_n":1706,"matched_chipset":1.5062291628854343,"matched_spp":5.991521161710936,"fix_rate":0.9971,"sats_l1":12,"sats_if":7},{"session":"2020-06-04-US-MTV-1","date":"2020-06-04","drive":"US-MTV-1","device":"Pixel4XL","device_label":"Pixel 4 XL","short":"Pixel 4 XL","env":"open","chipset":1.8714667610041307,"spp_l1":4.728404506988476,"smoothed":4.749348924124201,"iono_free":10.374666450675775,"matched_n":1699,"matched_chipset":1.8742362945263245,"matched_spp":4.750052906216801,"fix_rate":0.9965,"sats_l1":12,"sats_if":7},{"session":"2020-06-04-US-MTV-1","date":"2020-06-04","drive":"US-MTV-1","device":"Pixel4XLModded","device_label":"Pixel 4 XL (modded antenna)","short":"Pixel 4 XL mod","env":"open","chipset":2.2051501174558323,"spp_l1":5.402117722894967,"smoothed":5.401770560261351,"iono_free":13.126524116321113,"matched_n":1727,"matched_chipset":2.2059929645842447,"matched_spp":5.288383953925777,"fix_rate":0.996,"sats_l1":11,"sats_if":7},{"session":"2020-06-05-US-MTV-1","date":"2020-06-05","drive":"US-MTV-1","device":"Pixel4","device_label":"Pixel 4","short":"Pixel 4","env":"open","chipset":1.4862640166539967,"spp_l1":9.102834416594927,"smoothed":9.095170623217783,"iono_free":17.188314786890754,"matched_n":1956,"matched_chipset":1.4874319535409966,"matched_spp":9.11094684826548,"fix_rate":0.998,"sats_l1":14,"sats_if":6},{"session":"2020-06-05-US-MTV-1","date":"2020-06-05","drive":"US-MTV-1","device":"Pixel4XL","device_label":"Pixel 4 XL","short":"Pixel 4 XL","env":"open","chipset":1.7884225368540003,"spp_l1":8.327901445081316,"smoothed":8.308246582426216,"iono_free":13.345853319826883,"matched_n":2064,"matched_chipset":1.7885291124351352,"matched_spp":8.312956432362585,"fix_rate":1.0,"sats_l1":15,"sats_if":7},{"session":"2020-06-05-US-MTV-1","date":"2020-06-05","drive":"US-MTV-1","device":"Pixel4XLModded","device_label":"Pixel 4 XL (modded antenna)","short":"Pixel 4 XL mod","env":"open","chipset":1.6400970314398033,"spp_l1":11.867481706562344,"smoothed":11.874580027214298,"iono_free":35.575989581073294,"matched_n":1118,"matched_chipset":1.6419828695538876,"matched_spp":11.881161849581243,"fix_rate":0.9982,"sats_l1":14,"sats_if":6},{"session":"2020-06-05-US-MTV-2","date":"2020-06-05","drive":"US-MTV-2","device":"Pixel4","device_label":"Pixel 4","short":"Pixel 4","env":"open","chipset":1.4470815495080778,"spp_l1":8.946254553068101,"smoothed":8.946254553068101,"iono_free":15.817621620274883,"matched_n":1798,"matched_chipset":1.4455552623772696,"matched_spp":8.935736356108096,"fix_rate":0.9967,"sats_l1":13,"sats_if":8},{"session":"2020-06-05-US-MTV-2","date":"2020-06-05","drive":"US-MTV-2","device":"Pixel4XL","device_label":"Pixel 4 XL","short":"Pixel 4 XL","env":"open","chipset":5.4273420830361205,"spp_l1":8.116177322009678,"smoothed":8.116177322009678,"iono_free":9.84304000756593,"matched_n":1747,"matched_chipset":5.428699313197693,"matched_spp":8.137430839246656,"fix_rate":0.9966,"sats_l1":13,"sats_if":8},{"session":"2020-06-11-US-MTV-1","date":"2020-06-11","drive":"US-MTV-1","device":"Pixel4","device_label":"Pixel 4","short":"Pixel 4","env":"open","chipset":1.3168158919687962,"spp_l1":5.438836974421485,"smoothed":5.456567998261626,"iono_free":26.55880157033068,"matched_n":1983,"matched_chipset":1.3168158919687962,"matched_spp":5.419710431534689,"fix_rate":0.999,"sats_l1":11,"sats_if":6},{"session":"2020-06-11-US-MTV-1","date":"2020-06-11","drive":"US-MTV-1","device":"Pixel4XL","device_label":"Pixel 4 XL","short":"Pixel 4 XL","env":"open","chipset":1.7197163635787451,"spp_l1":4.151688835352699,"smoothed":4.211433961800974,"iono_free":22.510733392648188,"matched_n":1738,"matched_chipset":1.7197163635787451,"matched_spp":4.154475762623596,"fix_rate":0.9989,"sats_l1":12,"sats_if":7},{"session":"2020-07-08-US-MTV-1","date":"2020-07-08","drive":"US-MTV-1","device":"Pixel4","device_label":"Pixel 4","short":"Pixel 4","env":"open","chipset":null,"spp_l1":4.93861622627479,"smoothed":4.9555907313717675,"iono_free":23.41120743781028,"matched_n":0,"matched_chipset":null,"matched_spp":null,"fix_rate":0.9982,"sats_l1":15,"sats_if":7},{"session":"2020-07-08-US-MTV-1","date":"2020-07-08","drive":"US-MTV-1","device":"Pixel4XL","device_label":"Pixel 4 XL","short":"Pixel 4 XL","env":"open","chipset":2.7775883717911753,"spp_l1":5.544322748101532,"smoothed":5.552632911707444,"iono_free":22.25262155121707,"matched_n":1859,"matched_chipset":2.7775883717911753,"matched_spp":5.5560747823034795,"fix_rate":0.9984,"sats_l1":14,"sats_if":8},{"session":"2020-07-08-US-MTV-1","date":"2020-07-08","drive":"US-MTV-1","device":"Pixel4XLModded","device_label":"Pixel 4 XL (modded antenna)","short":"Pixel 4 XL mod","env":"open","chipset":null,"spp_l1":5.173306380697817,"smoothed":5.174915192300393,"iono_free":24.159068953416988,"matched_n":0,"matched_chipset":null,"matched_spp":null,"fix_rate":0.9984,"sats_l1":15,"sats_if":8},{"session":"2020-07-17-US-MTV-1","date":"2020-07-17","drive":"US-MTV-1","device":"Mi8","device_label":"Xiaomi Mi 8","short":"Mi 8","env":"open","chipset":1.06623570444093,"spp_l1":4.491972232786645,"smoothed":4.493773355349955,"iono_free":16.922933929368902,"matched_n":82,"matched_chipset":1.0535878542416859,"matched_spp":5.752895176445566,"fix_rate":1.0,"sats_l1":14,"sats_if":7},{"session":"2020-07-17-US-MTV-2","date":"2020-07-17","drive":"US-MTV-2","device":"Mi8","device_label":"Xiaomi Mi 8","short":"Mi 8","env":"open","chipset":1.3510870412506621,"spp_l1":5.166922996608178,"smoothed":5.166922996608178,"iono_free":19.867810589938006,"matched_n":67,"matched_chipset":1.35432430227895,"matched_spp":6.571325258655064,"fix_rate":0.9994,"sats_l1":13,"sats_if":7},{"session":"2020-08-03-US-MTV-1","date":"2020-08-03","drive":"US-MTV-1","device":"Mi8","device_label":"Xiaomi Mi 8","short":"Mi 8","env":"open","chipset":null,"spp_l1":5.408523480148882,"smoothed":5.435114963178398,"iono_free":22.36279241190149,"matched_n":0,"matched_chipset":null,"matched_spp":null,"fix_rate":0.998,"sats_l1":14,"sats_if":7},{"session":"2020-08-03-US-MTV-1","date":"2020-08-03","drive":"US-MTV-1","device":"Pixel4","device_label":"Pixel 4","short":"Pixel 4","env":"open","chipset":null,"spp_l1":5.7539535015387395,"smoothed":5.747818398245582,"iono_free":20.036070517858345,"matched_n":0,"matched_chipset":null,"matched_spp":null,"fix_rate":0.997,"sats_l1":15,"sats_if":8},{"session":"2020-08-06-US-MTV-2","date":"2020-08-06","drive":"US-MTV-2","device":"Mi8","device_label":"Xiaomi Mi 8","short":"Mi 8","env":"open","chipset":null,"spp_l1":3.930376844843278,"smoothed":4.097827690798125,"iono_free":12.373921135764663,"matched_n":0,"matched_chipset":null,"matched_spp":null,"fix_rate":1.0,"sats_l1":12,"sats_if":8},{"session":"2020-08-06-US-MTV-2","date":"2020-08-06","drive":"US-MTV-2","device":"Pixel4","device_label":"Pixel 4","short":"Pixel 4","env":"open","chipset":11.621664710976939,"spp_l1":5.198400001233304,"smoothed":5.309916449912993,"iono_free":21.342478150013857,"matched_n":1783,"matched_chipset":11.627149790704427,"matched_spp":5.186847634169527,"fix_rate":0.9978,"sats_l1":12,"sats_if":8},{"session":"2020-08-06-US-MTV-2","date":"2020-08-06","drive":"US-MTV-2","device":"Pixel4XL","device_label":"Pixel 4 XL","short":"Pixel 4 XL","env":"open","chipset":13.56704234793358,"spp_l1":5.058815560149814,"smoothed":5.141698467554145,"iono_free":14.043791279587662,"matched_n":1736,"matched_chipset":13.56704234793358,"matched_spp":5.059775206343625,"fix_rate":0.9989,"sats_l1":13,"sats_if":9},{"session":"2020-09-04-US-SF-1","date":"2020-09-04","drive":"US-SF-1","device":"Mi8","device_label":"Xiaomi Mi 8","short":"Mi 8","env":"urban","chipset":2.7010553335257383,"spp_l1":3.931178833538272,"smoothed":3.9283392524162193,"iono_free":26.59617993206929,"matched_n":93,"matched_chipset":2.715102149373737,"matched_spp":6.3174702875375734,"fix_rate":0.9988,"sats_l1":12,"sats_if":6},{"session":"2020-09-04-US-SF-1","date":"2020-09-04","drive":"US-SF-1","device":"Pixel4","device_label":"Pixel 4","short":"Pixel 4","env":"urban","chipset":1.8110021761991753,"spp_l1":6.9181943995208774,"smoothed":7.025370301933714,"iono_free":14.750487049430609,"matched_n":1744,"matched_chipset":1.8141815354355035,"matched_spp":6.906880105182564,"fix_rate":0.9983,"sats_l1":14,"sats_if":7},{"session":"2020-09-04-US-SF-1","date":"2020-09-04","drive":"US-SF-1","device":"Pixel4XL","device_label":"Pixel 4 XL","short":"Pixel 4 XL","env":"urban","chipset":1.7141971504403597,"spp_l1":4.614768457804687,"smoothed":4.634727182182452,"iono_free":14.1148863879283,"matched_n":1731,"matched_chipset":1.7161103549979226,"matched_spp":4.611777967751235,"fix_rate":0.9988,"sats_l1":15,"sats_if":9},{"session":"2020-09-04-US-SF-2","date":"2020-09-04","drive":"US-SF-2","device":"Mi8","device_label":"Xiaomi Mi 8","short":"Mi 8","env":"urban","chipset":2.39386904159101,"spp_l1":4.542715560204282,"smoothed":4.556486664796158,"iono_free":44.71706552643536,"matched_n":97,"matched_chipset":2.3920990441767858,"matched_spp":9.94266154654593,"fix_rate":0.9976,"sats_l1":11,"sats_if":6},{"session":"2020-09-04-US-SF-2","date":"2020-09-04","drive":"US-SF-2","device":"Pixel4","device_label":"Pixel 4","short":"Pixel 4","env":"urban","chipset":1.8560302170699583,"spp_l1":6.0709299899337115,"smoothed":6.078183130741826,"iono_free":24.84780924896695,"matched_n":2171,"matched_chipset":1.8534197277278008,"matched_spp":5.962859772878222,"fix_rate":0.997,"sats_l1":14,"sats_if":7},{"session":"2020-09-04-US-SF-2","date":"2020-09-04","drive":"US-SF-2","device":"Pixel4XL","device_label":"Pixel 4 XL","short":"Pixel 4 XL","env":"urban","chipset":1.1197422552144378,"spp_l1":6.2701614706936,"smoothed":6.275502856813322,"iono_free":23.034914898669296,"matched_n":1246,"matched_chipset":1.118340984376435,"matched_spp":6.274399724368666,"fix_rate":0.996,"sats_l1":14,"sats_if":9}],"burst":{"session":"2020-08-06-US-MTV-2","device":"Pixel 4","chipset":[[450.0,4.06],[451.0,4.1],[452.0,4.21],[453.0,4.21],[454.0,4.21],[455.0,4.35],[456.0,4.37],[457.0,4.37],[458.0,4.37],[459.0,4.37],[460.0,4.37],[461.0,4.64],[462.0,4.67],[463.0,4.55],[464.0,4.6],[465.0,4.6],[466.0,4.6],[467.0,4.6],[468.0,4.6],[469.0,4.6],[470.0,4.6],[471.0,4.6],[472.0,4.6],[473.0,4.6],[474.0,5.2],[475.0,5.29],[476.0,5.29],[477.0,5.29],[478.0,5.29],[479.0,5.29],[480.0,5.31],[481.0,5.31],[482.0,5.32],[483.0,5.33],[484.0,5.35],[485.0,5.38],[486.0,5.39],[487.0,5.4],[488.0,5.46],[489.0,5.46],[490.0,5.45],[491.0,5.45],[492.0,5.45],[493.0,5.45],[494.0,5.45],[495.0,5.45],[496.0,5.45],[497.0,5.45],[498.0,5.45],[499.0,5.45],[500.0,5.45],[501.0,5.45],[502.0,5.45],[503.0,5.44],[504.0,5.42],[505.0,5.4],[506.0,5.39],[507.0,5.36],[508.0,5.34],[509.0,5.31],[510.0,5.29],[511.0,4.54],[512.0,4.35],[513.0,4.36],[514.0,4.48],[515.0,4.08],[516.0,3.9],[517.0,3.68],[518.0,3.65],[519.0,3.51],[520.0,3.28],[521.0,3.09],[522.0,2.95],[523.0,2.65],[524.0,2.44],[525.0,2.26],[526.0,2.18],[527.0,2.12],[528.0,2.02],[529.0,1.97],[530.0,1.9],[531.0,1.99],[532.0,1.86],[533.0,1.95],[534.0,1.85],[535.0,1.78],[536.0,1.69],[537.0,1.64],[538.0,1.98],[539.0,1.68],[540.0,1.67],[541.0,1.91],[542.0,2.06],[543.0,1.92],[544.0,1.68],[545.0,1.7],[546.0,1.97],[547.0,1.9],[548.0,1.59],[549.0,1.44],[550.0,1.35],[551.0,2.07],[552.0,1.8],[553.0,2.02],[554.0,2.21],[555.0,2.16],[556.0,2.01],[557.0,1.95],[558.0,2.03],[559.0,2.22],[560.0,2.04],[561.0,2.05],[562.0,2.12],[563.0,2.17],[564.0,1.84],[565.0,1.83],[566.0,1.8],[567.0,1.93],[568.0,1.78],[569.0,1.78],[570.0,1.87],[571.0,1.91],[572.0,1.9],[573.0,1.91],[574.0,1.9],[575.0,1.97],[576.0,1.84],[577.0,1.67],[578.0,2.08],[579.0,1.89],[580.0,1.08],[581.0,1.14],[582.0,1.44],[583.0,1.33],[584.0,1.54],[585.0,1.62],[586.0,1.38],[587.0,1.21],[588.0,1.07],[589.0,1.21],[590.0,1.15],[591.0,1.24],[592.0,1.75],[593.0,1.66],[594.0,1.48],[595.0,2.04],[596.0,1.58],[597.0,1.57],[598.0,1.67],[599.0,1.23],[600.0,1.87],[601.0,1.87],[602.0,1.21],[603.0,1.32],[604.0,1.96],[605.0,1.87],[606.0,1.84],[607.0,1.22],[608.0,2.04],[609.0,2.03],[610.0,1.19],[611.0,1.35],[612.0,2.12],[613.0,1.95],[614.0,1.93],[615.0,1.88],[616.0,2.16],[617.0,2.07],[618.0,0.96],[619.0,1.88],[620.0,2.23],[621.0,2.21],[622.0,2.03],[623.0,2.04],[624.0,1.86],[625.0,2.06],[626.0,1.15],[627.0,1.97],[628.0,1.89],[629.0,2.11],[630.0,2.08],[631.0,1.0],[632.0,1.88],[633.0,1.96],[634.0,0.92],[635.0,0.93],[636.0,1.76],[637.0,1.72],[638.0,1.9],[639.0,0.79],[640.0,1.68],[641.0,1.6],[642.0,0.87],[643.0,0.78],[644.0,1.58],[645.0,1.56],[646.0,1.83],[647.0,0.74],[648.0,1.71],[649.0,1.66],[650.0,0.89],[651.0,0.74],[652.0,1.83],[653.0,1.79],[654.0,1.57],[655.0,0.75],[656.0,1.56],[657.0,1.48],[658.0,0.5],[659.0,0.47],[660.0,1.38],[661.0,1.31],[662.0,1.49],[663.0,0.86],[664.0,1.63],[665.0,1.51],[666.0,0.39],[667.0,1.53],[668.0,1.83],[669.0,1.82],[670.0,1.51],[671.0,1.27],[672.0,1.57],[673.0,1.49],[674.0,0.53],[675.0,1.27],[676.0,1.42],[677.0,1.35],[678.0,1.31],[679.0,1.23],[680.0,1.47],[681.0,1.45],[682.0,0.64],[683.0,1.38],[684.0,1.36],[685.0,1.65],[686.0,1.62],[687.0,1.58],[688.0,1.57],[689.0,1.74],[690.0,0.81],[691.0,0.72],[692.0,1.48],[693.0,1.76],[694.0,1.94],[695.0,1.86],[696.0,1.76],[697.0,1.76],[698.0,1.02],[699.0,0.98],[700.0,1.81],[701.0,1.79],[702.0,2.04],[703.0,0.99],[704.0,1.79],[705.0,1.79],[706.0,1.0],[707.0,0.97],[708.0,1.98],[709.0,2.04],[710.0,2.27],[711.0,1.25],[712.0,2.22],[713.0,2.02],[714.0,0.98],[715.0,1.27],[716.0,2.03],[717.0,1.84],[718.0,1.73],[719.0,0.91],[720.0,1.77],[721.0,1.58],[722.0,0.82],[723.0,0.87],[724.0,1.34],[725.0,1.62],[726.0,1.39],[727.0,0.78],[728.0,1.17],[729.0,1.14],[730.0,0.78],[731.0,0.8],[732.0,1.15],[733.0,1.11],[734.0,1.17],[735.0,0.78],[736.0,1.29],[737.0,1.4],[738.0,0.81],[739.0,0.68],[740.0,1.37],[741.0,1.34],[742.0,1.58],[743.0,0.77],[744.0,1.41],[745.0,1.34],[746.0,0.9],[747.0,0.87],[748.0,1.53],[749.0,1.51],[750.0,1.69],[751.0,1.49],[752.0,1.47],[753.0,1.67],[754.0,1.16],[755.0,1.14],[756.0,1.58],[757.0,1.74],[758.0,1.68],[759.0,1.21],[760.0,1.67],[761.0,1.64],[762.0,1.29],[763.0,1.27],[764.0,1.39],[765.0,1.29],[766.0,1.24],[767.0,1.25],[768.0,1.19],[769.0,1.03],[770.0,1.05],[771.0,0.89],[772.0,1.02],[773.0,0.87],[774.0,0.88],[775.0,0.79],[776.0,0.8],[777.0,1.07],[778.0,0.55],[779.0,0.89],[780.0,0.74],[781.0,1.02],[782.0,0.99],[783.0,0.81],[784.0,0.65],[785.0,0.88],[786.0,0.42],[787.0,0.68],[788.0,0.61],[789.0,0.58],[790.0,0.88],[791.0,0.59],[792.0,0.66],[793.0,0.55],[794.0,0.67],[795.0,0.76],[796.0,0.34],[797.0,0.78],[798.0,1.03],[799.0,2.57],[800.0,1.58],[801.0,0.48],[802.0,1.2],[803.0,1.28],[804.0,0.33],[805.0,0.32],[806.0,0.11],[807.0,1.19],[808.0,0.16],[809.0,0.22],[810.0,1.49],[811.0,1.22],[812.0,0.21],[813.0,0.69],[814.0,0.45],[815.0,1.66],[816.0,0.37],[817.0,0.47],[818.0,1.57],[819.0,1.34],[820.0,0.68],[821.0,0.95],[822.0,1.07],[823.0,1.22],[824.0,1.31],[825.0,1.5],[826.0,1.46],[827.0,2.06],[828.0,1.68],[829.0,1.61],[830.0,1.63],[831.0,1.63],[832.0,1.69],[833.0,1.71],[834.0,1.61],[835.0,1.85],[836.0,2.47],[837.0,3.96],[838.0,5.68],[839.0,7.92],[840.0,1.37],[841.0,1.46],[842.0,1.04],[843.0,1.39],[844.0,1.46],[845.0,1.66],[846.0,1.75],[847.0,1.55],[848.0,1.67],[849.0,1.73],[850.0,0.82],[851.0,1.53],[852.0,1.31],[853.0,1.16],[854.0,1.19],[855.0,1.11],[856.0,0.93],[857.0,0.84],[858.0,0.88],[859.0,1.02],[860.0,0.69],[861.0,0.63],[862.0,0.72],[863.0,1.05],[864.0,0.26],[865.0,0.53],[866.0,2.25],[867.0,3.63],[868.0,3.06],[869.0,3.99],[870.0,4.72],[871.0,7.8],[872.0,9.17],[873.0,12.17],[874.0,16.13],[875.0,16.27],[876.0,15.57],[877.0,18.02],[878.0,18.09],[879.0,18.16],[880.0,15.4],[881.0,16.06],[882.0,3.32],[883.0,2.85],[884.0,1.86],[885.0,1.8],[886.0,2.1],[887.0,1.67],[888.0,1.51],[889.0,1.71],[890.0,2.02],[891.0,4.88],[892.0,8.14],[893.0,11.9],[894.0,16.47],[895.0,21.76],[896.0,27.62],[897.0,32.92],[898.0,36.59],[899.0,43.09],[900.0,47.68],[901.0,49.34],[902.0,54.02],[903.0,54.31],[904.0,55.48],[905.0,20.36],[906.0,17.59],[907.0,16.25],[908.0,16.17],[909.0,14.75],[910.0,13.35],[911.0,11.38],[912.0,11.86],[913.0,11.18],[914.0,9.56],[915.0,9.55],[916.0,10.5],[917.0,10.11],[918.0,9.91],[919.0,9.55],[920.0,9.75],[921.0,9.45],[922.0,7.78],[923.0,8.85],[924.0,8.87],[925.0,8.5],[926.0,8.07],[927.0,7.64],[928.0,7.68],[929.0,7.17],[930.0,5.42],[931.0,5.65],[932.0,4.62],[933.0,5.73],[934.0,5.48],[935.0,5.43],[936.0,5.35],[937.0,5.54],[938.0,4.14],[939.0,5.14],[940.0,4.65],[941.0,4.77],[942.0,4.53],[943.0,4.28],[944.0,4.14],[945.0,4.45],[946.0,3.14],[947.0,4.1],[948.0,3.95],[949.0,4.1],[950.0,4.56],[951.0,3.62],[952.0,3.55],[953.0,3.62],[954.0,2.37],[955.0,2.29],[956.0,3.19],[957.0,3.15],[958.0,3.44],[959.0,3.83],[960.0,4.36],[961.0,4.8],[962.0,2.84],[963.0,3.87],[964.0,4.06],[965.0,3.86],[966.0,3.57],[967.0,3.38],[968.0,3.61],[969.0,3.29],[970.0,1.72],[971.0,2.87],[972.0,3.27],[973.0,2.59],[974.0,2.43],[975.0,2.39],[976.0,2.24],[977.0,2.59],[978.0,1.08],[979.0,2.16],[980.0,1.32],[981.0,0.47],[982.0,1.7],[983.0,4.44],[984.0,7.28],[985.0,9.51],[986.0,13.52],[987.0,0.57],[988.0,0.42],[989.0,0.3],[990.0,0.34],[991.0,0.18],[992.0,0.2],[993.0,0.15],[994.0,1.1],[995.0,1.24],[996.0,0.35],[997.0,0.32],[998.0,0.6],[999.0,0.47],[1000.0,0.51],[1001.0,0.42],[1002.0,1.16],[1003.0,1.38],[1004.0,0.25],[1005.0,0.27],[1006.0,0.35],[1007.0,1.15],[1008.0,0.22],[1009.0,0.12],[1010.0,1.47],[1011.0,1.18],[1012.0,0.29],[1013.0,0.32],[1014.0,0.38],[1015.0,1.23],[1016.0,0.24],[1017.0,0.3],[1018.0,1.46],[1019.0,1.17],[1020.0,0.28],[1021.0,0.32],[1022.0,0.41],[1023.0,1.09],[1024.0,0.37],[1025.0,0.36],[1026.0,1.33],[1027.0,1.21],[1028.0,1.61],[1029.0,2.47],[1030.0,0.69],[1031.0,0.6],[1032.0,0.88],[1033.0,0.74],[1034.0,0.74],[1035.0,0.44],[1036.0,0.75],[1037.0,0.73],[1038.0,0.61],[1039.0,0.54],[1040.0,0.83],[1041.0,0.74],[1042.0,0.73],[1043.0,0.66],[1044.0,0.89],[1045.0,0.7],[1046.0,0.72],[1047.0,0.71],[1048.0,0.68],[1049.0,0.98],[1050.0,0.5],[1051.0,0.83],[1052.0,0.72],[1053.0,0.92],[1054.0,0.87],[1055.0,0.9],[1056.0,0.78],[1057.0,1.07],[1058.0,0.62],[1059.0,0.85],[1060.0,0.8],[1061.0,0.8],[1062.0,0.99],[1063.0,0.88],[1064.0,0.74],[1065.0,0.61],[1066.0,1.4],[1067.0,1.91],[1068.0,0.52],[1069.0,0.46],[1070.0,0.84],[1071.0,0.49],[1072.0,0.77],[1073.0,0.85],[1074.0,1.38],[1075.0,2.6],[1076.0,5.03],[1077.0,7.64],[1078.0,11.14],[1079.0,13.57],[1080.0,18.08],[1081.0,21.78],[1082.0,23.73],[1083.0,6.34],[1084.0,5.67],[1085.0,5.05],[1086.0,4.52],[1087.0,4.26],[1088.0,4.46],[1089.0,3.92],[1090.0,3.74],[1091.0,3.68],[1092.0,3.42],[1093.0,3.24],[1094.0,3.02],[1095.0,3.09],[1096.0,2.64],[1097.0,2.34],[1098.0,2.7],[1099.0,2.12],[1100.0,1.84],[1101.0,2.28],[1102.0,3.94],[1103.0,6.64],[1104.0,10.18],[1105.0,15.01],[1106.0,22.29],[1107.0,23.97],[1108.0,29.11],[1109.0,33.78],[1110.0,37.66],[1111.0,38.8],[1112.0,37.88],[1113.0,39.12],[1114.0,39.21],[1115.0,5.14],[1116.0,3.84],[1117.0,1.77],[1118.0,0.58],[1119.0,3.76],[1120.0,7.46],[1121.0,3.32],[1122.0,1.89],[1123.0,2.73],[1124.0,2.38],[1125.0,2.51],[1126.0,2.34],[1127.0,2.25],[1128.0,2.21],[1129.0,2.44],[1130.0,1.16],[1131.0,2.18],[1132.0,2.07],[1133.0,2.41],[1134.0,2.25],[1135.0,2.03],[1136.0,1.93],[1137.0,2.23],[1138.0,0.92],[1139.0,1.98],[1140.0,1.8],[1141.0,1.58],[1142.0,1.95],[1143.0,2.01],[1144.0,1.91],[1145.0,1.86],[1146.0,0.97],[1147.0,1.06],[1148.0,2.16],[1149.0,2.04],[1150.0,2.06],[1151.0,1.85],[1152.0,1.73],[1153.0,1.69],[1154.0,0.84],[1155.0,0.74],[1156.0,1.59],[1157.0,1.46],[1158.0,1.35],[1159.0,0.46],[1160.0,1.41],[1161.0,1.3],[1162.0,0.28],[1163.0,0.32],[1164.0,0.52],[1165.0,2.71],[1166.0,5.43],[1167.0,9.94],[1168.0,12.19],[1169.0,15.79],[1170.0,20.73],[1171.0,23.79],[1172.0,24.78],[1173.0,1.39],[1174.0,1.11],[1175.0,1.43],[1176.0,0.39],[1177.0,0.7],[1178.0,0.31],[1179.0,0.81],[1180.0,1.01],[1181.0,1.0],[1182.0,0.95],[1183.0,0.82],[1184.0,1.01],[1185.0,1.05],[1186.0,0.16],[1187.0,0.75],[1188.0,0.96],[1189.0,0.9],[1190.0,0.85],[1191.0,0.9],[1192.0,0.91],[1193.0,0.83],[1194.0,0.25],[1195.0,0.79],[1196.0,0.67],[1197.0,1.03],[1198.0,0.99],[1199.0,0.79],[1200.0,0.82],[1201.0,0.87],[1202.0,0.53],[1203.0,0.36],[1204.0,0.88],[1205.0,0.76],[1206.0,0.74],[1207.0,0.42],[1208.0,0.83],[1209.0,0.7],[1210.0,1.3],[1211.0,2.12],[1212.0,1.19],[1213.0,0.77],[1214.0,0.67],[1215.0,0.83],[1216.0,1.59],[1217.0,1.61],[1218.0,1.0],[1219.0,1.52],[1220.0,1.77],[1221.0,1.82],[1222.0,1.96],[1223.0,1.8],[1224.0,2.19],[1225.0,2.19],[1226.0,1.37],[1227.0,2.14],[1228.0,2.54],[1229.0,3.03],[1230.0,4.34],[1231.0,2.12],[1232.0,3.1],[1233.0,4.9],[1234.0,7.24],[1235.0,12.49],[1236.0,17.73],[1237.0,23.93],[1238.0,29.95],[1239.0,34.18],[1240.0,39.16],[1241.0,43.55],[1242.0,46.24],[1243.0,20.51],[1244.0,18.4],[1245.0,15.16],[1246.0,10.32],[1247.0,6.1],[1248.0,9.27],[1249.0,16.56],[1250.0,27.72],[1251.0,37.32],[1252.0,46.81],[1253.0,58.15],[1254.0,2.66],[1255.0,2.5],[1256.0,2.0],[1257.0,1.93],[1258.0,1.68],[1259.0,1.19],[1260.0,1.21],[1261.0,1.4],[1262.0,1.28],[1263.0,1.48],[1264.0,1.57],[1265.0,1.68],[1266.0,1.44],[1267.0,1.49],[1268.0,1.45],[1269.0,1.4],[1270.0,1.32],[1271.0,1.09],[1272.0,1.22],[1273.0,1.04],[1274.0,0.78],[1275.0,0.69],[1276.0,0.45],[1277.0,0.88],[1278.0,2.07],[1279.0,3.38],[1280.0,2.85],[1281.0,2.48],[1282.0,4.45],[1283.0,2.85],[1284.0,2.7],[1285.0,2.88],[1286.0,2.51],[1287.0,4.27],[1288.0,7.1],[1289.0,8.84],[1290.0,13.56],[1291.0,2.93],[1292.0,2.15],[1293.0,1.84],[1294.0,2.32],[1295.0,1.54],[1296.0,1.27],[1297.0,1.32],[1298.0,1.22],[1299.0,1.16],[1300.0,1.1],[1301.0,1.39],[1302.0,1.38],[1303.0,1.32],[1304.0,1.16],[1305.0,1.3],[1306.0,1.07],[1307.0,1.04],[1308.0,1.34],[1309.0,1.4],[1310.0,2.5],[1311.0,4.46],[1312.0,7.19],[1313.0,10.92],[1314.0,14.48],[1315.0,20.1],[1316.0,2.22],[1317.0,1.51],[1318.0,1.76],[1319.0,1.58],[1320.0,1.36],[1321.0,1.18],[1322.0,0.68],[1323.0,1.34],[1324.0,1.2],[1325.0,1.12],[1326.0,1.16],[1327.0,1.07],[1328.0,0.91],[1329.0,0.76],[1330.0,0.42],[1331.0,0.45],[1332.0,0.56],[1333.0,0.6],[1334.0,0.78],[1335.0,0.66],[1336.0,0.58],[1337.0,0.5],[1338.0,0.91],[1339.0,0.66],[1340.0,0.4],[1341.0,0.29],[1342.0,0.06],[1343.0,0.62],[1344.0,0.43],[1345.0,0.11],[1346.0,0.85],[1347.0,0.76],[1348.0,0.16],[1349.0,0.05],[1350.0,0.13],[1351.0,0.84],[1352.0,0.37],[1353.0,0.41],[1354.0,1.03],[1355.0,0.8],[1356.0,0.72],[1357.0,0.86],[1358.0,1.01],[1359.0,0.85],[1360.0,3.23],[1361.0,5.38],[1362.0,7.12],[1363.0,10.8],[1364.0,2.57],[1365.0,2.52],[1366.0,2.41],[1367.0,2.31],[1368.0,2.52],[1369.0,2.41],[1370.0,1.01],[1371.0,1.98],[1372.0,1.21],[1373.0,1.03],[1374.0,4.08],[1375.0,7.46],[1376.0,10.41],[1377.0,2.01],[1379.0,0.75],[1380.0,1.83],[1381.0,1.76],[1382.0,1.62],[1383.0,0.56],[1384.0,1.3],[1385.0,4.27],[1386.0,7.19],[1387.0,13.9],[1388.0,1.73],[1389.0,1.36],[1390.0,1.5],[1391.0,1.31],[1392.0,1.3],[1393.0,1.26],[1394.0,0.19],[1395.0,0.19],[1396.0,1.09],[1397.0,0.84],[1398.0,0.65],[1399.0,0.84],[1400.0,0.84],[1401.0,0.75],[1402.0,1.71],[1403.0,3.17],[1404.0,4.48],[1405.0,7.66],[1406.0,11.41],[1407.0,14.83],[1408.0,19.52],[1409.0,24.41],[1410.0,29.69],[1411.0,32.66],[1412.0,33.29],[1413.0,34.21],[1414.0,33.17],[1415.0,33.88],[1416.0,33.39],[1417.0,34.9],[1418.0,28.18],[1419.0,24.43],[1420.0,22.21],[1421.0,4.01],[1422.0,2.5],[1423.0,1.66],[1424.0,1.01],[1425.0,0.74],[1426.0,1.92],[1427.0,6.39],[1428.0,11.09],[1429.0,17.48],[1430.0,24.94],[1431.0,33.01],[1432.0,42.32],[1433.0,51.41],[1434.0,57.78],[1435.0,61.38],[1436.0,67.71],[1437.0,71.77],[1438.0,76.89],[1439.0,85.47],[1440.0,90.69],[1441.0,97.43],[1442.0,101.18],[1443.0,108.32],[1444.0,114.06],[1445.0,119.67],[1446.0,128.75],[1447.0,0.2],[1448.0,0.82],[1449.0,0.48],[1450.0,0.55],[1451.0,0.28],[1452.0,0.28],[1453.0,0.21],[1454.0,0.37],[1455.0,0.43],[1456.0,0.3],[1457.0,0.57],[1458.0,0.51],[1459.0,0.48],[1460.0,0.9],[1461.0,1.06],[1462.0,1.56],[1463.0,1.64],[1464.0,1.71],[1465.0,1.53],[1466.0,0.51],[1467.0,1.48],[1468.0,1.32],[1469.0,1.26],[1470.0,1.32],[1471.0,1.46],[1472.0,1.47],[1473.0,1.44],[1474.0,1.07],[1475.0,0.93],[1476.0,1.89],[1477.0,1.87],[1478.0,1.88],[1479.0,1.01],[1480.0,1.17],[1481.0,1.6],[1482.0,6.11],[1483.0,10.23],[1484.0,14.73],[1485.0,20.54],[1486.0,26.16],[1487.0,3.26],[1488.0,1.09],[1489.0,1.21],[1490.0,1.04],[1491.0,1.44],[1492.0,1.51],[1493.0,1.45],[1494.0,1.49],[1495.0,1.19],[1496.0,1.04],[1497.0,1.0],[1498.0,1.11],[1499.0,0.96],[1500.0,1.11],[1501.0,1.44],[1502.0,1.49],[1503.0,1.43],[1504.0,1.72],[1505.0,2.24],[1506.0,2.37],[1507.0,5.25],[1508.0,1.93],[1509.0,1.84],[1510.0,1.57],[1511.0,1.43],[1512.0,1.73],[1513.0,1.36],[1514.0,0.34],[1515.0,1.54],[1516.0,1.85],[1517.0,1.83],[1518.0,1.65],[1519.0,0.78],[1520.0,1.81],[1521.0,1.21],[1522.0,0.82],[1523.0,0.53],[1524.0,0.8],[1525.0,1.01],[1526.0,1.07],[1527.0,1.2],[1528.0,1.62],[1529.0,1.18],[1530.0,0.16],[1531.0,1.01],[1532.0,1.14],[1533.0,1.54],[1534.0,1.45],[1535.0,1.43],[1536.0,1.32],[1537.0,2.33],[1538.0,2.68],[1539.0,6.14],[1540.0,9.07],[1541.0,12.75],[1542.0,15.83],[1543.0,19.1],[1544.0,21.97],[1545.0,25.26],[1546.0,28.75],[1547.0,34.88],[1548.0,42.14],[1549.0,46.91],[1550.0,51.55],[1551.0,55.96],[1552.0,60.89],[1553.0,64.84],[1554.0,66.57],[1555.0,67.91],[1556.0,70.08],[1557.0,45.25],[1558.0,29.3],[1559.0,9.81],[1560.0,12.31],[1561.0,12.76],[1562.0,9.8],[1563.0,8.14],[1564.0,8.58],[1565.0,10.13],[1566.0,9.72],[1567.0,8.7],[1568.0,2.47],[1569.0,1.85],[1570.0,1.46],[1571.0,1.41],[1572.0,1.05],[1573.0,1.2],[1574.0,1.39],[1575.0,1.69],[1576.0,2.67],[1577.0,2.55],[1578.0,2.12],[1579.0,1.96],[1580.0,6.94],[1581.0,6.47],[1582.0,5.46],[1583.0,4.99],[1584.0,4.14],[1585.0,3.04],[1586.0,3.82],[1587.0,7.45],[1588.0,12.46],[1589.0,11.74],[1590.0,9.24],[1591.0,4.26],[1592.0,0.91],[1593.0,1.13],[1594.0,1.17],[1595.0,1.09],[1596.0,1.22],[1597.0,1.61],[1598.0,1.49],[1599.0,1.38],[1600.0,1.17],[1601.0,1.13],[1602.0,0.83],[1603.0,0.82],[1604.0,4.24],[1605.0,3.98],[1606.0,3.42],[1607.0,3.03],[1608.0,2.95],[1609.0,2.97],[1610.0,3.31],[1611.0,2.44],[1612.0,2.25],[1613.0,2.26],[1614.0,2.02],[1615.0,1.96],[1616.0,1.99],[1617.0,2.0],[1618.0,1.95],[1619.0,1.89],[1620.0,1.65],[1621.0,1.62],[1622.0,0.89],[1623.0,2.08],[1624.0,1.69],[1625.0,1.62],[1626.0,1.86],[1627.0,2.03],[1628.0,1.86],[1629.0,1.86],[1630.0,1.48],[1631.0,1.91],[1632.0,1.77],[1633.0,1.68],[1634.0,1.86],[1635.0,1.93],[1636.0,1.91],[1637.0,1.86],[1638.0,1.56],[1639.0,1.88],[1640.0,1.94],[1641.0,1.73],[1642.0,1.68],[1643.0,1.66],[1644.0,1.65],[1645.0,1.55],[1646.0,1.4],[1647.0,1.55],[1648.0,1.56],[1649.0,1.46],[1650.0,2.32],[1651.0,1.52],[1652.0,1.53],[1653.0,1.39],[1654.0,1.34],[1655.0,1.49],[1656.0,1.6],[1657.0,1.52],[1658.0,2.2],[1659.0,1.52],[1660.0,1.45],[1661.0,1.32],[1662.0,1.55],[1663.0,1.31],[1664.0,1.3],[1665.0,1.21],[1666.0,1.27],[1667.0,1.32],[1668.0,1.3],[1669.0,1.19],[1670.0,1.11],[1671.0,1.06],[1672.0,1.14],[1673.0,0.98],[1674.0,2.11],[1675.0,1.21],[1676.0,1.34],[1677.0,1.18],[1678.0,0.28],[1679.0,1.3],[1680.0,1.4],[1681.0,1.46],[1682.0,2.19],[1683.0,1.46],[1684.0,1.58],[1685.0,1.51],[1686.0,0.39],[1687.0,1.38],[1688.0,1.51],[1689.0,1.6],[1690.0,2.41],[1691.0,1.63],[1692.0,1.87],[1693.0,1.95],[1694.0,1.05],[1695.0,2.01],[1696.0,2.16],[1697.0,2.24],[1698.0,2.92],[1699.0,2.07],[1700.0,2.1],[1701.0,2.16],[1702.0,1.88],[1703.0,1.95],[1704.0,1.99],[1705.0,1.95],[1706.0,2.48],[1707.0,1.68],[1708.0,1.76],[1709.0,1.79],[1710.0,1.54],[1711.0,1.6],[1712.0,1.68],[1713.0,1.8],[1714.0,2.35],[1715.0,1.68],[1716.0,1.69],[1717.0,1.71],[1718.0,1.51],[1719.0,1.59],[1720.0,1.53],[1721.0,1.55],[1722.0,2.12],[1723.0,1.33],[1724.0,1.4],[1725.0,1.36],[1726.0,1.13],[1727.0,1.13],[1728.0,1.12],[1729.0,1.1],[1730.0,1.78],[1731.0,0.9],[1732.0,0.94],[1733.0,1.1],[1734.0,0.9],[1735.0,0.98],[1736.0,1.0],[1737.0,1.11],[1738.0,1.8],[1739.0,0.9],[1740.0,0.98],[1741.0,1.07],[1742.0,0.88],[1743.0,1.01],[1744.0,1.01],[1745.0,1.08],[1746.0,1.78],[1747.0,0.79],[1748.0,0.95],[1749.0,0.89],[1750.0,0.68],[1751.0,0.81],[1752.0,0.83],[1753.0,0.97],[1754.0,1.81],[1755.0,1.22],[1756.0,1.52],[1757.0,1.31],[1758.0,1.31],[1759.0,1.47],[1760.0,1.54],[1761.0,1.67],[1762.0,2.14],[1763.0,1.73],[1764.0,1.77],[1765.0,1.7],[1766.0,1.74],[1767.0,1.8],[1768.0,1.79],[1769.0,1.7],[1770.0,2.25],[1771.0,1.56],[1772.0,1.46],[1773.0,1.53],[1774.0,1.41],[1775.0,1.49],[1776.0,1.63],[1777.0,1.73],[1778.0,2.44],[1779.0,1.85],[1780.0,1.87],[1781.0,1.91],[1782.0,1.65],[1783.0,1.78],[1784.0,1.88],[1785.0,1.91],[1786.0,2.3],[1787.0,1.78],[1788.0,1.94],[1789.0,1.94],[1790.0,1.99],[1791.0,1.92],[1792.0,1.98],[1793.0,2.07],[1794.0,2.49],[1795.0,1.97],[1796.0,1.97],[1797.0,2.02],[1798.0,1.87],[1799.0,1.94],[1800.0,1.98],[1801.0,2.05],[1802.0,2.48],[1803.0,1.89],[1804.0,1.84],[1805.0,1.83],[1806.0,1.81],[1807.0,1.9],[1808.0,2.02],[1809.0,2.11],[1810.0,2.4],[1811.0,2.13],[1812.0,2.12],[1813.0,2.12],[1814.0,2.13],[1815.0,2.04],[1816.0,2.05],[1817.0,1.98],[1818.0,2.13],[1819.0,1.92],[1820.0,1.94],[1821.0,2.01],[1822.0,2.1],[1823.0,1.82],[1824.0,1.82],[1825.0,1.78],[1826.0,2.17],[1827.0,1.82],[1828.0,1.74],[1829.0,1.71],[1830.0,1.68],[1831.0,1.58],[1832.0,1.68],[1833.0,1.72],[1834.0,1.91],[1835.0,1.75],[1836.0,1.87],[1837.0,2.04],[1838.0,2.04],[1839.0,2.1],[1840.0,2.11],[1841.0,2.27],[1842.0,2.51],[1843.0,2.34],[1844.0,2.74],[1845.0,2.48],[1846.0,2.3],[1847.0,2.45],[1848.0,2.3],[1849.0,2.3],[1850.0,2.4],[1851.0,2.37],[1852.0,2.35],[1853.0,2.43],[1854.0,2.47],[1855.0,2.37],[1856.0,2.38],[1857.0,2.36],[1858.0,2.33],[1859.0,2.32],[1860.0,2.28],[1861.0,2.31],[1862.0,2.29],[1863.0,2.36],[1864.0,2.29],[1865.0,2.25],[1866.0,2.11],[1867.0,2.27],[1868.0,2.26],[1869.0,2.22],[1870.0,2.26],[1871.0,2.28],[1872.0,2.29],[1873.0,2.4],[1874.0,2.39],[1875.0,2.63],[1876.0,2.64],[1877.0,2.66],[1878.0,3.11],[1879.0,2.71],[1880.0,2.73],[1881.0,2.54],[1882.0,2.47],[1883.0,2.12],[1884.0,2.01],[1885.0,1.86],[1886.0,1.68],[1887.0,1.49],[1888.0,1.4],[1889.0,1.26],[1890.0,1.64],[1891.0,1.01],[1892.0,0.91],[1893.0,0.85],[1894.0,0.59],[1895.0,0.65],[1896.0,0.7],[1897.0,0.8],[1898.0,1.42],[1899.0,0.87],[1900.0,0.83],[1901.0,0.91],[1902.0,0.7],[1903.0,0.83],[1904.0,0.85],[1905.0,0.87],[1906.0,0.89],[1907.0,0.78],[1908.0,0.81],[1909.0,0.96],[1910.0,0.93],[1911.0,0.91],[1912.0,0.76],[1913.0,0.82],[1914.0,0.99],[1915.0,1.14],[1916.0,1.5],[1917.0,1.62],[1918.0,1.92],[1919.0,1.72],[1920.0,1.82],[1921.0,1.75],[1922.0,1.39],[1923.0,1.26],[1924.0,1.05],[1925.0,1.04],[1926.0,1.04],[1927.0,0.68],[1928.0,0.62],[1929.0,0.5],[1930.0,0.26],[1931.0,0.34],[1932.0,0.55],[1933.0,0.96],[1934.0,1.25],[1935.0,1.18],[1936.0,1.21],[1937.0,1.27],[1938.0,1.29],[1939.0,1.28],[1940.0,1.4],[1941.0,1.43],[1942.0,1.6],[1943.0,1.44],[1944.0,1.42],[1945.0,1.58],[1946.0,1.54],[1947.0,1.46],[1948.0,1.47],[1949.0,1.49],[1950.0,1.51],[1951.0,1.45],[1952.0,1.44],[1953.0,1.42],[1954.0,1.44],[1955.0,1.43],[1956.0,1.48],[1957.0,1.53],[1958.0,1.74],[1959.0,1.59],[1960.0,1.55],[1961.0,1.59],[1962.0,1.67],[1963.0,1.57],[1964.0,1.65],[1965.0,1.62],[1966.0,1.98],[1967.0,1.65],[1968.0,1.6],[1969.0,1.75],[1970.0,1.86],[1971.0,1.97],[1972.0,1.95],[1973.0,1.97],[1974.0,2.29],[1975.0,1.9],[1976.0,1.97],[1977.0,2.15],[1978.0,2.31],[1979.0,2.35],[1980.0,2.33],[1981.0,2.34],[1982.0,2.61],[1983.0,2.32],[1984.0,2.22],[1985.0,2.25],[1986.0,2.21],[1987.0,2.1],[1988.0,2.06],[1989.0,2.06],[1990.0,1.98],[1991.0,1.94],[1992.0,1.99],[1993.0,2.0],[1994.0,2.0],[1995.0,2.0],[1996.0,2.0],[1997.0,2.01],[1998.0,2.0],[1999.0,2.01],[2000.0,2.01],[2001.0,2.01],[2002.0,2.0],[2003.0,2.0],[2004.0,2.0],[2005.0,2.0],[2006.0,2.0],[2007.0,2.01],[2008.0,2.0],[2009.0,2.0],[2010.0,2.0],[2011.0,2.0],[2012.0,2.0],[2013.0,2.0],[2014.0,2.0],[2015.0,2.0],[2016.0,2.0],[2017.0,2.0],[2018.0,2.0],[2019.0,1.99],[2020.0,2.0],[2021.0,2.0],[2022.0,2.0],[2023.0,2.01],[2024.0,2.0],[2025.0,2.0],[2026.0,2.0],[2027.0,2.0],[2028.0,2.0],[2029.0,2.0],[2030.0,2.0],[2031.0,2.0],[2032.0,2.01],[2033.0,2.01],[2034.0,2.01],[2035.0,2.01],[2036.0,2.01],[2037.0,2.01],[2038.0,2.01],[2039.0,2.01],[2040.0,2.01],[2041.0,2.01],[2042.0,2.01],[2043.0,2.01],[2044.0,2.01],[2045.0,2.01],[2046.0,2.01],[2047.0,2.01],[2048.0,2.03],[2049.0,1.23],[2050.0,1.19],[2051.0,1.17],[2052.0,1.12],[2053.0,1.25],[2054.0,1.4],[2055.0,1.22],[2056.0,1.37],[2057.0,1.38],[2058.0,1.3],[2059.0,1.3],[2060.0,1.33],[2061.0,1.32],[2062.0,1.69],[2063.0,1.23],[2064.0,1.45],[2065.0,1.47],[2066.0,1.46],[2067.0,1.53],[2068.0,1.63],[2069.0,1.83],[2070.0,2.17],[2071.0,1.62],[2072.0,1.76],[2073.0,1.7],[2074.0,1.81],[2075.0,1.87],[2076.0,2.09],[2077.0,2.07],[2078.0,2.42],[2079.0,2.15],[2080.0,2.0],[2081.0,1.87],[2082.0,1.97],[2083.0,2.1],[2084.0,1.96],[2085.0,1.79],[2086.0,1.92],[2087.0,1.63],[2088.0,1.78],[2089.0,1.84],[2090.0,1.87],[2091.0,1.84],[2092.0,1.93],[2093.0,2.03],[2094.0,2.66],[2095.0,2.01],[2096.0,2.02],[2097.0,1.96],[2098.0,1.89],[2099.0,1.79],[2100.0,1.86],[2101.0,1.84],[2102.0,2.29],[2103.0,1.69],[2104.0,1.78],[2105.0,1.67],[2106.0,1.51],[2107.0,1.54],[2108.0,1.62],[2109.0,1.48],[2110.0,1.9],[2111.0,1.3],[2112.0,1.45],[2113.0,1.33],[2114.0,1.26],[2115.0,1.35],[2116.0,1.34],[2117.0,1.32],[2118.0,1.83],[2119.0,1.41],[2120.0,1.41],[2121.0,1.87],[2122.0,1.36],[2123.0,1.54],[2124.0,1.52],[2125.0,1.47],[2126.0,1.79],[2127.0,1.5],[2128.0,1.41],[2129.0,1.71],[2130.0,1.29],[2131.0,1.55],[2132.0,1.54],[2133.0,1.45],[2134.0,1.49],[2135.0,1.42],[2136.0,1.58],[2137.0,1.66],[2138.0,1.43],[2139.0,1.66],[2140.0,1.65],[2141.0,1.7],[2142.0,1.64],[2143.0,1.69],[2144.0,1.68],[2145.0,1.81],[2146.0,1.61],[2147.0,1.7],[2148.0,1.47],[2149.0,0.96],[2150.0,0.59],[2151.0,0.62],[2152.0,0.58],[2153.0,1.02],[2154.0,0.97],[2155.0,1.15],[2156.0,1.22],[2157.0,1.12],[2158.0,1.24],[2159.0,1.27],[2160.0,1.44],[2161.0,1.72],[2162.0,1.55],[2163.0,1.1],[2164.0,0.97],[2165.0,0.98],[2166.0,1.04],[2167.0,0.98],[2168.0,0.94],[2169.0,0.92],[2170.0,0.86],[2171.0,0.9],[2172.0,0.86],[2173.0,0.87],[2174.0,0.89],[2175.0,0.88],[2176.0,0.88],[2177.0,0.88],[2178.0,0.88],[2179.0,0.88],[2180.0,0.88],[2181.0,0.88],[2182.0,0.88],[2183.0,0.88],[2184.0,0.88],[2185.0,0.88],[2186.0,0.88],[2187.0,0.88],[2188.0,0.88],[2189.0,0.88],[2190.0,0.88],[2191.0,0.88],[2192.0,0.88],[2193.0,0.88],[2194.0,0.89],[2195.0,0.74],[2196.0,0.77],[2197.0,0.76],[2198.0,0.77],[2199.0,0.76],[2200.0,0.77],[2201.0,0.77],[2202.0,0.77],[2203.0,0.77],[2204.0,0.77],[2205.0,0.77],[2206.0,0.96],[2207.0,0.95],[2208.0,0.94],[2209.0,0.94],[2210.0,0.95],[2211.0,0.95],[2212.0,0.95],[2213.0,0.94],[2214.0,0.94],[2215.0,0.94],[2216.0,0.94],[2217.0,0.94],[2218.0,0.94],[2219.0,0.95],[2220.0,0.95],[2221.0,0.95],[2222.0,0.94],[2223.0,0.95],[2224.0,0.95],[2225.0,0.94],[2226.0,0.95],[2227.0,0.95],[2228.0,0.96],[2229.0,0.95],[2230.0,0.94],[2231.0,0.94],[2232.0,0.94],[2233.0,0.94],[2234.0,0.95],[2235.0,0.95]],"spp_l1":[[449.4,13.06],[450.4,15.95],[451.4,20.62],[452.4,11.71],[453.4,8.09],[454.4,4.0],[455.4,15.77],[456.4,7.98],[457.4,14.16],[458.4,6.09],[459.4,10.47],[460.4,0.54],[461.4,11.6],[462.4,7.54],[463.4,10.15],[464.4,2.73],[465.4,3.27],[466.4,9.4],[467.4,7.42],[468.4,6.36],[469.4,4.54],[470.4,7.65],[471.4,7.6],[472.4,3.17],[473.4,2.69],[474.4,12.2],[475.4,5.98],[476.4,2.07],[477.4,3.74],[478.4,6.24],[479.4,4.04],[480.4,5.98],[481.4,8.57],[482.4,1.44],[483.4,13.63],[484.4,6.62],[485.4,0.98],[486.4,7.35],[487.4,5.77],[488.4,5.66],[489.4,3.84],[490.4,6.94],[491.4,2.49],[492.4,11.34],[493.4,0.92],[494.4,6.88],[495.4,5.39],[496.4,6.7],[497.4,11.79],[498.4,18.35],[499.4,3.67],[500.4,5.81],[501.4,9.83],[502.4,0.35],[503.4,1.91],[504.4,7.34],[505.4,5.19],[506.4,13.56],[507.4,8.36],[508.4,7.68],[509.4,5.8],[510.4,10.23],[511.4,1.57],[512.4,1.56],[513.4,0.98],[514.4,1.91],[515.4,2.43],[516.4,5.25],[517.4,3.4],[518.4,5.19],[519.4,0.97],[520.4,5.1],[521.4,3.74],[522.4,6.78],[523.4,2.94],[524.4,4.18],[525.4,4.73],[526.4,2.62],[527.4,2.11],[528.4,2.38],[529.4,7.62],[530.4,2.28],[531.4,1.42],[532.4,5.49],[533.4,2.62],[534.4,5.61],[535.4,4.52],[536.4,4.14],[537.4,3.54],[538.4,1.36],[539.4,5.19],[540.4,1.71],[541.4,6.16],[542.4,6.94],[543.4,1.04],[544.4,2.36],[545.4,1.64],[546.4,5.36],[547.4,0.78],[548.4,6.21],[549.4,0.97],[550.4,5.49],[551.4,13.2],[552.4,2.52],[553.4,4.88],[554.4,3.12],[555.4,7.97],[556.4,3.82],[557.4,4.12],[558.4,10.05],[559.4,5.3],[560.4,7.68],[561.4,12.92],[562.4,3.3],[563.4,1.63],[564.4,5.0],[565.4,1.75],[566.4,8.59],[567.4,4.87],[568.4,0.94],[569.4,3.93],[570.4,2.12],[571.4,1.37],[572.4,5.86],[573.4,7.05],[574.4,6.8],[575.4,4.69],[576.4,1.54],[577.4,5.55],[578.4,6.56],[579.4,2.26],[580.4,1.88],[581.4,6.26],[582.4,1.89],[583.4,1.2],[584.4,4.16],[585.4,2.24],[586.4,3.13],[587.4,0.92],[588.4,3.79],[589.4,3.41],[590.4,1.79],[591.4,3.26],[592.4,2.58],[593.4,3.29],[594.4,4.75],[595.4,5.97],[596.4,0.55],[597.4,6.06],[598.4,9.54],[599.4,5.89],[600.4,2.58],[601.4,3.01],[602.4,1.45],[603.4,2.25],[604.4,4.04],[605.4,4.11],[606.4,2.5],[607.4,2.5],[608.4,1.8],[609.4,1.59],[610.4,4.9],[611.4,1.04],[612.4,5.39],[613.4,6.48],[614.4,4.35],[615.4,4.95],[616.4,6.89],[617.4,5.97],[618.4,4.62],[619.4,3.0],[620.4,5.97],[621.4,7.18],[622.4,5.02],[623.4,1.74],[624.4,3.58],[625.4,5.3],[626.4,3.55],[627.4,8.0],[628.4,4.14],[629.4,3.27],[630.4,6.95],[631.4,5.25],[632.4,5.33],[633.4,5.89],[634.4,1.34],[635.4,4.55],[636.4,5.18],[637.4,5.18],[638.4,1.39],[639.4,3.44],[640.4,5.56],[641.4,3.15],[642.4,3.63],[643.4,2.94],[644.4,1.09],[645.4,3.05],[646.4,2.65],[647.4,3.69],[648.4,3.08],[649.4,5.97],[650.4,4.78],[651.4,6.49],[652.4,5.71],[653.4,1.82],[654.4,4.09],[655.4,8.07],[656.4,1.96],[657.4,4.34],[658.4,2.15],[659.4,2.54],[660.4,3.35],[661.4,1.18],[662.4,2.44],[663.4,5.28],[664.4,2.77],[665.4,4.69],[666.4,5.78],[667.4,2.37],[668.4,5.73],[669.4,2.89],[670.4,1.98],[671.4,4.26],[672.4,3.85],[673.4,3.4],[674.4,2.16],[675.4,4.67],[676.4,4.93],[677.4,2.25],[678.4,6.35],[679.4,4.51],[680.4,2.45],[681.4,3.89],[682.4,3.36],[683.4,4.02],[684.4,3.21],[685.4,1.21],[686.4,1.85],[687.4,3.89],[688.4,4.53],[689.4,2.46],[690.4,2.92],[691.4,4.43],[692.4,3.38],[693.4,3.97],[694.4,2.94],[695.4,4.01],[696.4,0.3],[697.4,4.82],[698.4,0.82],[699.4,5.95],[700.4,3.73],[701.4,3.55],[702.4,3.24],[703.4,2.81],[704.4,4.67],[705.4,2.36],[706.4,2.24],[707.4,2.07],[708.4,2.6],[709.4,5.76],[710.4,1.24],[711.4,4.82],[712.4,5.84],[713.4,3.78],[714.4,3.1],[715.4,4.04],[716.4,4.26],[717.4,4.95],[718.4,4.36],[719.4,2.31],[720.4,6.37],[721.4,4.13],[722.4,5.76],[723.4,3.51],[724.4,3.48],[725.4,3.1],[726.4,5.77],[727.4,2.91],[728.4,2.5],[729.4,0.71],[730.4,4.7],[731.4,2.72],[732.4,1.58],[733.4,12.74],[734.4,1.08],[735.4,1.14],[736.4,1.7],[737.4,2.4],[738.4,0.3],[739.4,4.03],[740.4,0.85],[741.4,3.16],[742.4,3.93],[743.4,6.72],[744.4,3.38],[745.4,3.72],[746.4,0.84],[747.4,1.49],[748.4,6.72],[749.4,9.15],[750.4,4.88],[751.4,4.35],[752.4,6.6],[753.4,5.88],[754.4,4.57],[755.4,3.99],[756.4,3.86],[757.4,5.02],[758.4,2.81],[759.4,6.77],[760.4,5.3],[761.4,2.79],[762.4,2.68],[763.4,6.57],[764.4,2.93],[765.4,4.79],[766.4,2.93],[767.4,4.61],[768.4,6.21],[769.4,6.29],[770.4,3.88],[771.4,5.95],[772.4,4.04],[773.4,3.04],[774.4,3.92],[775.4,3.02],[776.4,2.25],[777.4,3.74],[778.4,3.67],[779.4,3.27],[780.4,4.62],[781.4,4.28],[782.4,2.4],[783.4,2.65],[784.4,5.83],[785.4,4.61],[786.4,4.95],[787.4,5.26],[788.4,7.67],[789.4,9.03],[790.4,8.06],[791.4,2.63],[792.4,1.71],[793.4,0.95],[794.4,5.24],[795.4,1.95],[796.4,2.64],[797.4,3.3],[798.4,6.54],[799.4,1.87],[800.4,4.91],[801.4,2.08],[802.4,5.27],[803.4,5.31],[804.4,3.4],[805.4,3.92],[806.4,1.3],[807.4,3.49],[808.4,4.7],[809.4,1.03],[810.4,1.62],[811.4,4.31],[812.4,8.4],[813.4,7.86],[814.4,3.96],[815.4,0.96],[816.4,3.06],[817.4,1.94],[818.4,5.42],[819.4,4.87],[820.4,1.09],[821.4,3.23],[822.4,0.89],[823.4,3.98],[824.4,0.54],[825.4,4.78],[826.4,5.44],[827.4,3.45],[828.4,4.74],[829.4,7.86],[830.4,1.95],[831.4,4.96],[832.4,6.14],[833.4,5.82],[834.4,3.77],[835.4,8.29],[836.4,2.85],[837.4,0.5],[838.4,2.26],[839.4,2.26],[840.4,3.78],[841.4,3.74],[842.4,4.33],[843.4,3.88],[844.4,5.32],[845.4,4.96],[846.4,2.44],[847.4,3.85],[848.4,2.76],[849.4,3.38],[850.4,4.34],[851.4,0.8],[852.4,3.39],[853.4,6.19],[854.4,3.05],[855.4,2.34],[856.4,2.54],[857.4,1.53],[858.4,2.11],[859.4,2.59],[860.4,2.78],[861.4,7.24],[862.4,4.3],[863.4,6.34],[864.4,1.04],[865.4,5.95],[866.4,2.65],[867.4,2.49],[868.4,1.97],[869.4,5.89],[870.4,3.63],[871.4,10.33],[872.4,3.23],[873.4,1.7],[874.4,2.95],[875.4,3.44],[876.4,2.08],[877.4,3.27],[878.4,5.26],[879.4,3.7],[880.4,5.98],[881.4,3.06],[882.4,4.37],[883.4,4.06],[884.4,5.55],[885.4,6.1],[886.4,2.91],[887.4,3.98],[888.4,5.59],[889.4,7.55],[890.4,4.25],[891.4,2.33],[892.4,2.27],[893.4,7.38],[894.4,1.38],[895.4,0.75],[896.4,4.85],[897.4,3.58],[898.4,2.91],[899.4,4.96],[900.4,3.02],[901.4,5.55],[902.4,4.6],[903.4,5.52],[904.4,2.88],[905.4,3.89],[906.4,3.58],[907.4,7.47],[908.4,3.84],[909.4,2.43],[910.4,3.14],[911.4,3.88],[912.4,1.53],[913.4,6.19],[914.4,4.06],[915.4,4.68],[916.4,2.66],[917.4,5.34],[918.4,7.03],[919.4,3.73],[920.4,3.64],[921.4,5.55],[922.4,4.14],[923.4,5.84],[924.4,6.17],[925.4,6.19],[926.4,3.26],[927.4,2.95],[928.4,1.95],[929.4,7.78],[930.4,2.64],[931.4,2.92],[932.4,7.75],[933.4,2.41],[934.4,3.62],[935.4,0.93],[936.4,7.84],[937.4,4.15],[938.4,5.09],[939.4,2.6],[940.4,3.26],[941.4,4.15],[942.4,5.97],[943.4,8.06],[944.4,2.5],[945.4,5.95],[946.4,5.71],[947.4,4.53],[948.4,5.33],[949.4,2.68],[950.4,2.0],[951.4,0.46],[952.4,6.1],[953.4,3.51],[954.4,3.64],[955.4,4.5],[956.4,3.34],[957.4,7.06],[958.4,5.56],[959.4,3.77],[960.4,6.09],[961.4,5.0],[962.4,5.28],[963.4,2.5],[964.4,4.72],[965.4,0.79],[966.4,1.42],[967.4,4.01],[968.4,5.51],[969.4,3.19],[970.4,3.34],[971.4,1.42],[972.4,3.07],[973.4,2.3],[974.4,4.69],[975.4,3.16],[976.4,5.1],[977.4,3.7],[978.4,4.78],[979.4,4.46],[980.4,5.02],[981.4,3.07],[982.4,5.64],[983.4,3.94],[984.4,5.84],[985.4,1.49],[986.4,2.38],[987.4,4.12],[988.4,1.86],[989.4,5.19],[990.4,4.11],[991.4,7.0],[992.4,2.78],[993.4,5.83],[994.4,2.31],[995.4,4.57],[996.4,6.57],[997.4,3.85],[998.4,5.06],[999.4,6.19],[1000.4,4.12],[1001.4,4.43],[1002.4,4.62],[1003.4,7.46],[1004.4,2.41],[1005.4,5.2],[1006.4,2.39],[1007.4,4.15],[1008.4,6.26],[1009.4,3.71],[1010.4,1.22],[1011.4,4.37],[1012.4,3.52],[1013.4,6.25],[1014.4,5.89],[1015.4,6.99],[1016.4,5.58],[1017.4,1.31],[1018.4,8.1],[1019.4,1.46],[1020.4,3.84],[1021.4,4.2],[1022.4,5.19],[1023.4,4.01],[1024.4,5.63],[1025.4,4.95],[1026.4,2.65],[1027.4,4.72],[1028.4,3.26],[1029.4,2.95],[1030.4,5.0],[1031.4,4.36],[1032.4,4.59],[1033.4,5.58],[1034.4,3.85],[1035.4,4.61],[1036.4,6.06],[1037.4,1.59],[1038.4,4.79],[1039.4,3.96],[1040.4,2.64],[1041.4,6.2],[1042.4,3.47],[1043.4,4.76],[1044.4,3.23],[1045.4,2.74],[1046.4,5.2],[1047.4,3.65],[1048.4,5.03],[1049.4,1.52],[1050.4,2.53],[1051.4,4.59],[1052.4,1.75],[1053.4,3.14],[1054.4,3.24],[1055.4,2.86],[1056.4,4.81],[1057.4,2.46],[1058.4,4.26],[1059.4,4.75],[1060.4,5.31],[1061.4,3.42],[1062.4,5.27],[1063.4,2.51],[1064.4,1.05],[1065.4,2.09],[1066.4,3.54],[1067.4,2.81],[1068.4,2.62],[1069.4,3.86],[1070.4,2.1],[1071.4,2.8],[1072.4,3.32],[1073.4,5.59],[1074.4,6.05],[1075.4,4.42],[1076.4,4.53],[1077.4,2.67],[1078.4,4.22],[1079.4,2.71],[1080.4,0.4],[1081.4,3.43],[1082.4,4.42],[1083.4,4.28],[1084.4,3.02],[1085.4,3.63],[1086.4,5.29],[1087.4,4.13],[1088.4,4.51],[1089.4,6.92],[1090.4,3.25],[1091.4,6.01],[1092.4,3.25],[1093.4,2.57],[1094.4,0.95],[1095.4,6.37],[1096.4,2.47],[1097.4,1.97],[1098.4,2.77],[1099.4,2.19],[1100.4,2.33],[1101.4,4.62],[1102.4,5.29],[1103.4,2.65],[1104.4,4.35],[1105.4,6.37],[1106.4,2.95],[1107.4,6.75],[1108.4,4.5],[1109.4,3.76],[1110.4,3.0],[1111.4,2.27],[1112.4,1.19],[1113.4,1.71],[1114.4,4.68],[1115.4,2.32],[1116.4,4.62],[1117.4,6.72],[1118.4,2.9],[1119.4,4.84],[1120.4,9.34],[1121.4,1.85],[1122.4,7.86],[1123.4,4.97],[1124.4,5.25],[1125.4,5.19],[1126.4,5.76],[1127.4,6.84],[1128.4,0.18],[1129.4,3.11],[1130.4,4.72],[1131.4,2.64],[1132.4,6.87],[1133.4,6.67],[1134.4,2.61],[1135.4,1.96],[1136.4,1.64],[1137.4,5.34],[1138.4,6.6],[1139.4,5.23],[1140.4,4.17],[1141.4,7.27],[1142.4,2.27],[1143.4,4.24],[1144.4,6.87],[1145.4,4.96],[1146.4,2.59],[1147.4,1.29],[1148.4,4.64],[1149.4,3.21],[1150.4,3.45],[1151.4,4.86],[1152.4,4.07],[1153.4,3.16],[1154.4,2.43],[1155.4,3.02],[1156.4,6.67],[1157.4,1.29],[1158.4,2.8],[1159.4,2.66],[1160.4,3.66],[1161.4,0.45],[1162.4,3.8],[1163.4,3.78],[1164.4,8.24],[1165.4,3.99],[1166.4,4.12],[1167.4,7.13],[1168.4,6.03],[1169.4,3.74],[1170.4,6.83],[1171.4,4.06],[1172.4,1.83],[1173.4,0.65],[1174.4,1.05],[1175.4,4.14],[1176.4,2.64],[1177.4,2.38],[1178.4,4.33],[1179.4,4.05],[1180.4,5.99],[1181.4,4.42],[1182.4,0.45],[1183.4,4.21],[1184.4,1.18],[1185.4,2.35],[1186.4,2.3],[1187.4,1.93],[1188.4,1.28],[1189.4,4.62],[1190.4,1.65],[1191.4,3.02],[1192.4,3.15],[1193.4,8.28],[1194.4,3.82],[1195.4,4.37],[1196.4,3.66],[1197.4,3.08],[1198.4,6.16],[1199.4,3.65],[1200.4,1.83],[1201.4,8.19],[1202.4,2.76],[1203.4,3.73],[1204.4,1.69],[1205.4,3.46],[1206.4,2.69],[1207.4,1.33],[1208.4,6.12],[1209.4,9.06],[1210.4,2.14],[1211.4,2.12],[1212.4,6.33],[1213.4,2.11],[1214.4,2.1],[1215.4,3.55],[1216.4,2.38],[1217.4,1.64],[1218.4,6.58],[1219.4,3.32],[1220.4,4.44],[1221.4,3.02],[1222.4,2.12],[1223.4,1.79],[1224.4,3.41],[1225.4,2.16],[1226.4,1.59],[1227.4,2.08],[1228.4,1.47],[1229.4,3.43],[1230.4,2.46],[1231.4,1.76],[1232.4,0.28],[1233.4,7.64],[1234.4,0.35],[1235.4,8.92],[1236.4,5.36],[1237.4,5.11],[1238.4,3.45],[1239.4,0.7],[1240.4,2.71],[1241.4,5.05],[1242.4,1.92],[1243.4,4.0],[1244.4,3.87],[1245.4,2.1],[1246.4,4.79],[1247.4,2.78],[1248.4,6.13],[1249.4,4.08],[1250.4,5.8],[1251.4,2.63],[1252.4,5.9],[1253.4,4.6],[1254.4,2.96],[1255.4,9.35],[1256.4,1.43],[1257.4,1.03],[1258.4,1.62],[1259.4,5.04],[1260.4,4.12],[1261.4,4.5],[1262.4,6.11],[1263.4,6.07],[1264.4,4.66],[1265.4,6.47],[1266.4,2.79],[1267.4,2.86],[1268.4,3.69],[1269.4,3.64],[1270.4,1.25],[1271.4,3.71],[1272.4,3.02],[1273.4,4.68],[1274.4,4.86],[1275.4,5.17],[1276.4,1.4],[1277.4,4.59],[1278.4,3.25],[1279.4,5.64],[1280.4,3.95],[1281.4,2.48],[1282.4,2.47],[1283.4,2.42],[1284.4,2.77],[1285.4,3.62],[1286.4,3.42],[1287.4,0.76],[1288.4,2.29],[1289.4,5.5],[1290.4,4.99],[1291.4,3.73],[1292.4,1.31],[1293.4,1.35],[1294.4,5.06],[1295.4,1.77],[1296.4,1.89],[1297.4,0.81],[1298.4,1.33],[1299.4,6.71],[1300.4,1.31],[1301.4,4.22],[1302.4,5.64],[1303.4,5.65],[1304.4,4.3],[1305.4,9.44],[1306.4,2.37],[1307.4,3.69],[1308.4,3.33],[1309.4,4.89],[1310.4,3.32],[1311.4,6.43],[1312.4,3.29],[1313.4,2.96],[1314.4,3.27],[1315.4,3.89],[1316.4,0.46],[1317.4,2.91],[1318.4,4.06],[1319.4,5.27],[1320.4,3.51],[1321.4,5.39],[1322.4,0.84],[1323.4,3.21],[1324.4,2.11],[1325.4,5.65],[1326.4,4.06],[1327.4,8.69],[1328.4,6.25],[1329.4,2.97],[1330.4,3.34],[1331.4,0.86],[1332.4,4.51],[1333.4,5.61],[1334.4,2.55],[1335.4,1.43],[1336.4,4.85],[1337.4,2.78],[1338.4,5.77],[1339.4,7.42],[1340.4,2.24],[1341.4,3.82],[1342.4,1.12],[1343.4,5.39],[1344.4,1.96],[1345.4,4.32],[1346.4,3.44],[1347.4,2.81],[1348.4,2.81],[1349.4,2.86],[1350.4,2.94],[1351.4,3.6],[1352.4,8.62],[1353.4,2.53],[1354.4,2.53],[1355.4,3.9],[1356.4,2.02],[1357.4,3.62],[1358.4,1.62],[1359.4,1.4],[1360.4,1.37],[1361.4,2.19],[1362.4,3.43],[1363.4,8.22],[1364.4,4.17],[1365.4,5.43],[1366.4,1.09],[1367.4,5.4],[1368.4,3.15],[1369.4,2.69],[1370.4,1.93],[1371.4,3.09],[1372.4,2.26],[1373.4,5.06],[1374.4,3.33],[1375.4,2.4],[1376.4,0.99],[1377.4,5.26],[1378.4,2.78],[1379.4,4.73],[1380.4,3.45],[1381.4,3.27],[1382.4,3.12],[1383.4,4.62],[1384.4,4.95],[1385.4,3.59],[1386.4,10.36],[1387.4,4.38],[1388.4,0.74],[1389.4,3.0],[1390.4,8.76],[1391.4,5.73],[1392.4,4.14],[1393.4,4.42],[1394.4,5.24],[1395.4,6.05],[1396.4,6.92],[1397.4,6.03],[1398.4,1.32],[1399.4,7.74],[1400.4,4.91],[1401.4,4.0],[1402.4,5.34],[1403.4,4.46],[1404.4,6.04],[1405.4,2.99],[1406.4,7.11],[1407.4,4.19],[1408.4,3.34],[1409.4,7.91],[1410.4,3.37],[1411.4,7.91],[1412.4,6.74],[1413.4,4.95],[1414.4,1.62],[1415.4,7.08],[1416.4,4.83],[1417.4,1.35],[1418.4,2.35],[1419.4,5.66],[1420.4,3.05],[1421.4,3.46],[1422.4,3.84],[1423.4,2.25],[1424.4,11.24],[1425.4,1.97],[1426.4,6.82],[1427.4,4.31],[1428.4,6.6],[1429.4,5.64],[1430.4,1.97],[1431.4,3.25],[1432.4,2.06],[1433.4,2.84],[1434.4,4.86],[1435.4,4.35],[1436.4,5.48],[1437.4,0.55],[1438.4,3.22],[1439.4,2.31],[1440.4,2.76],[1441.4,2.39],[1442.4,5.25],[1443.4,5.85],[1444.4,3.04],[1445.4,2.57],[1446.4,4.92],[1447.4,3.25],[1448.4,1.19],[1449.4,9.03],[1450.4,2.38],[1451.4,2.29],[1452.4,1.88],[1453.4,3.65],[1454.4,3.12],[1455.4,4.91],[1456.4,2.14],[1457.4,0.65],[1458.4,3.01],[1459.4,1.85],[1460.4,1.34],[1461.4,1.13],[1462.4,3.94],[1463.4,1.54],[1464.4,5.96],[1465.4,4.69],[1466.4,2.19],[1467.4,3.92],[1468.4,1.77],[1469.4,3.41],[1470.4,3.23],[1471.4,4.07],[1472.4,4.62],[1473.4,5.13],[1474.4,1.77],[1475.4,4.12],[1476.4,3.29],[1477.4,1.5],[1478.4,2.89],[1479.4,3.8],[1480.4,1.16],[1481.4,1.84],[1482.4,5.42],[1483.4,4.31],[1484.4,1.46],[1485.4,2.24],[1486.4,6.45],[1487.4,2.09],[1488.4,0.68],[1489.4,1.99],[1490.4,4.56],[1491.4,2.16],[1492.4,5.61],[1493.4,4.99],[1494.4,5.31],[1495.4,4.68],[1496.4,0.97],[1497.4,1.85],[1498.4,3.61],[1499.4,1.41],[1500.4,1.74],[1501.4,1.92],[1502.4,5.31],[1503.4,3.16],[1504.4,1.12],[1505.4,3.18],[1506.4,2.88],[1507.4,0.75],[1508.4,0.78],[1509.4,2.86],[1510.4,3.62],[1511.4,3.99],[1512.4,2.67],[1513.4,2.01],[1514.4,2.79],[1515.4,4.98],[1516.4,1.7],[1517.4,2.26],[1518.4,1.46],[1519.4,3.17],[1520.4,0.47],[1521.4,3.31],[1522.4,2.6],[1523.4,4.62],[1524.4,7.33],[1525.4,4.01],[1526.4,2.96],[1527.4,1.79],[1528.4,3.21],[1529.4,2.51],[1530.4,1.09],[1531.4,2.79],[1532.4,3.12],[1533.4,2.27],[1534.4,5.43],[1535.4,2.83],[1536.4,4.31],[1537.4,6.04],[1538.4,3.4],[1539.4,4.81],[1540.4,2.46],[1541.4,8.18],[1542.4,10.4],[1543.4,3.45],[1544.4,5.1],[1545.4,3.23],[1546.4,2.43],[1547.4,2.57],[1548.4,1.41],[1549.4,1.8],[1550.4,5.07],[1551.4,1.61],[1552.4,2.63],[1553.4,3.08],[1554.4,0.13],[1555.4,5.63],[1556.4,4.47],[1557.4,3.33],[1558.4,1.83],[1559.4,2.41],[1560.4,2.85],[1561.4,3.39],[1562.4,8.63],[1563.4,9.95],[1564.4,2.94],[1565.4,4.39],[1566.4,1.18],[1567.4,5.52],[1568.4,5.13],[1569.4,4.68],[1570.4,0.56],[1571.4,3.22],[1572.4,3.83],[1573.4,1.36],[1574.4,4.03],[1575.4,3.32],[1576.4,4.45],[1577.4,7.13],[1578.4,1.13],[1579.4,1.73],[1582.4,6.41],[1583.4,2.74],[1584.4,8.77],[1585.4,4.39],[1586.4,4.4],[1587.4,3.04],[1588.4,0.86],[1589.4,1.27],[1590.4,2.47],[1591.4,2.2],[1592.4,2.09],[1593.4,0.51],[1594.4,4.35],[1595.4,8.68],[1596.4,5.14],[1597.4,1.56],[1598.4,4.56],[1599.4,0.58],[1600.4,2.67],[1601.4,4.16],[1602.4,4.11],[1603.4,6.12],[1604.4,3.3],[1605.4,5.69],[1606.4,1.83],[1607.4,7.43],[1608.4,7.01],[1609.4,6.38],[1610.4,6.88],[1611.4,3.01],[1612.4,1.37],[1613.4,1.76],[1614.4,5.69],[1615.4,0.66],[1616.4,3.13],[1617.4,3.73],[1618.4,4.78],[1619.4,1.53],[1620.4,6.73],[1621.4,2.42],[1622.4,4.48],[1623.4,5.04],[1624.4,1.16],[1626.4,3.44],[1627.4,3.42],[1628.4,1.64],[1629.4,1.29],[1630.4,1.55],[1631.4,1.76],[1632.4,3.68],[1633.4,7.6],[1634.4,3.67],[1635.4,4.72],[1636.4,4.06],[1637.4,2.02],[1638.4,2.83],[1639.4,4.14],[1640.4,3.57],[1641.4,2.93],[1642.4,2.33],[1643.4,1.1],[1644.4,4.72],[1645.4,2.25],[1646.4,6.6],[1647.4,2.08],[1648.4,2.19],[1649.4,4.96],[1650.4,7.62],[1651.4,5.4],[1652.4,3.21],[1653.4,2.16],[1654.4,1.06],[1655.4,5.79],[1656.4,3.44],[1657.4,1.92],[1658.4,3.59],[1659.4,4.04],[1660.4,4.6],[1661.4,2.01],[1662.4,6.49],[1663.4,3.96],[1664.4,4.36],[1665.4,5.09],[1666.4,5.23],[1667.4,3.69],[1668.4,5.26],[1669.4,7.59],[1670.4,1.29],[1671.4,2.65],[1672.4,2.7],[1673.4,2.65],[1674.4,4.2],[1675.4,5.11],[1676.4,3.22],[1677.4,4.52],[1678.4,11.39],[1679.4,4.0],[1680.4,2.74],[1681.4,1.19],[1682.4,3.9],[1683.4,2.56],[1684.4,7.28],[1685.4,8.39],[1686.4,3.1],[1687.4,5.28],[1688.4,5.47],[1689.4,5.22],[1690.4,2.27],[1691.4,6.62],[1692.4,8.21],[1693.4,2.42],[1694.4,5.32],[1695.4,6.58],[1696.4,6.34],[1697.4,8.49],[1698.4,3.58],[1699.4,5.19],[1700.4,4.35],[1701.4,3.67],[1702.4,3.05],[1703.4,1.99],[1704.4,2.43],[1705.4,3.5],[1706.4,4.25],[1707.4,1.65],[1708.4,2.72],[1709.4,4.66],[1710.4,5.32],[1711.4,1.76],[1712.4,0.14],[1713.4,4.97],[1714.4,0.45],[1715.4,6.02],[1716.4,4.26],[1717.4,4.0],[1718.4,4.44],[1719.4,6.27],[1720.4,2.69],[1721.4,1.91],[1722.4,2.7],[1723.4,4.74],[1724.4,1.98],[1725.4,2.89],[1726.4,2.14],[1727.4,1.55],[1728.4,2.0],[1729.4,3.82],[1730.4,4.63],[1731.4,6.79],[1732.4,3.63],[1733.4,3.45],[1734.4,3.64],[1735.4,6.82],[1736.4,0.48],[1737.4,2.27],[1738.4,1.75],[1739.4,6.85],[1740.4,1.38],[1741.4,3.8],[1742.4,3.01],[1743.4,3.55],[1744.4,2.83],[1745.4,5.64],[1746.4,4.74],[1747.4,5.85],[1748.4,1.08],[1749.4,4.82],[1750.4,5.19],[1751.4,2.84],[1752.4,5.46],[1753.4,9.75],[1754.4,1.08],[1755.4,2.81],[1756.4,5.9],[1757.4,6.3],[1758.4,3.64],[1759.4,1.3],[1760.4,4.74],[1761.4,3.68],[1762.4,3.63],[1763.4,6.59],[1764.4,3.27],[1765.4,5.21],[1766.4,3.49],[1767.4,4.05],[1768.4,1.36],[1770.4,4.68],[1771.4,2.82],[1772.4,3.6],[1773.4,4.24],[1774.4,3.88],[1775.4,4.71],[1776.4,2.59],[1777.4,1.88],[1778.4,3.53],[1779.4,8.19],[1780.4,2.27],[1781.4,4.67],[1782.4,4.73],[1783.4,2.74],[1784.4,7.12],[1785.4,2.74],[1786.4,2.68],[1787.4,1.87],[1788.4,2.21],[1789.4,3.1],[1790.4,0.53],[1791.4,1.9],[1792.4,3.93],[1793.4,2.37],[1794.4,6.03],[1795.4,5.68],[1796.4,2.42],[1797.4,3.94],[1798.4,2.28],[1799.4,5.73],[1800.4,4.56],[1801.4,6.86],[1802.4,4.2],[1803.4,5.7],[1804.4,4.52],[1805.4,2.5],[1806.4,3.78],[1807.4,2.1],[1808.4,1.61],[1809.4,2.1],[1810.4,6.13],[1811.4,4.8],[1812.4,5.43],[1813.4,6.74],[1814.4,1.3],[1815.4,4.83],[1816.4,3.31],[1817.4,2.82],[1818.4,4.85],[1819.4,5.68],[1820.4,3.8],[1821.4,3.85],[1822.4,1.84],[1823.4,1.92],[1824.4,3.07],[1825.4,5.18],[1826.4,1.05],[1827.4,3.02],[1828.4,2.24],[1829.4,0.95],[1830.4,2.66],[1831.4,2.23],[1832.4,1.89],[1833.4,1.28],[1834.4,3.12],[1835.4,7.84],[1836.4,2.58],[1837.4,6.16],[1838.4,4.3],[1839.4,10.51],[1840.4,10.26],[1841.4,260.88],[1842.4,13.05],[1843.4,9.41],[1844.4,15.33],[1845.4,7.97],[1846.4,13.01],[1847.4,4.4],[1848.4,5.02],[1849.4,2.86],[1850.4,4.0],[1851.4,7.31],[1852.4,2.57],[1853.4,1.32],[1854.4,2.4],[1855.4,0.63],[1856.4,2.62],[1857.4,1.6],[1858.4,4.85],[1859.4,3.94],[1860.4,2.34],[1861.4,3.95],[1862.4,2.32],[1863.4,2.84],[1864.4,2.91],[1865.4,3.11],[1866.4,2.91],[1867.4,9.14],[1868.4,2.95],[1869.4,1.83],[1870.4,7.86],[1871.4,0.53],[1872.4,0.76],[1873.4,4.53],[1874.4,2.12],[1875.4,2.52],[1876.4,1.63],[1877.4,1.32],[1878.4,3.37],[1879.4,4.98],[1880.4,2.63],[1881.4,4.64],[1882.4,0.39],[1883.4,7.49],[1884.4,6.3],[1885.4,1.18],[1886.4,3.69],[1887.4,3.13],[1888.4,5.8],[1889.4,4.2],[1890.4,4.96],[1891.4,5.9],[1892.4,0.3],[1893.4,2.27],[1894.4,4.86],[1895.4,1.83],[1896.4,2.88],[1897.4,2.89],[1898.4,2.99],[1899.4,0.9],[1900.4,2.24],[1901.4,2.31],[1902.4,3.67],[1903.4,2.09],[1904.4,2.59],[1905.4,2.01],[1906.4,2.76],[1907.4,2.0],[1908.4,1.59],[1909.4,3.45],[1910.4,6.37],[1911.4,2.72],[1912.4,3.24],[1913.4,3.67],[1914.4,6.7],[1915.4,1.29],[1916.4,5.78],[1917.4,1.32],[1918.4,1.41],[1919.4,5.18],[1920.4,2.08],[1921.4,2.25],[1922.4,2.71],[1923.4,0.8],[1924.4,3.53],[1925.4,4.16],[1926.4,2.58],[1927.4,4.71],[1928.4,4.92],[1929.4,1.36],[1930.4,5.31],[1931.4,4.62],[1932.4,5.02],[1933.4,1.4],[1934.4,2.52],[1935.4,0.11],[1936.4,0.94],[1937.4,4.19],[1938.4,4.29],[1939.4,6.02],[1940.4,1.61],[1941.4,4.57],[1942.4,1.88],[1943.4,5.47],[1944.4,4.62],[1945.4,4.36],[1946.4,2.59],[1947.4,3.48],[1948.4,5.28],[1949.4,2.11],[1950.4,3.51],[1951.4,4.08],[1952.4,3.87],[1953.4,2.8],[1954.4,1.58],[1955.4,1.92],[1956.4,1.33],[1957.4,5.5],[1958.4,4.09],[1959.4,2.79],[1960.4,3.24],[1961.4,3.09],[1962.4,1.47],[1963.4,3.98],[1964.4,1.88],[1965.4,1.69],[1966.4,2.32],[1967.4,0.17],[1968.4,2.7],[1969.4,6.51],[1970.4,4.37],[1971.4,1.45],[1972.4,6.21],[1973.4,2.26],[1974.4,7.4],[1975.4,0.96],[1976.4,1.11],[1977.4,7.06],[1978.4,3.91],[1979.4,4.79],[1980.4,4.28],[1981.4,1.37],[1982.4,2.35],[1983.4,4.14],[1984.4,3.87],[1985.4,2.74],[1986.4,5.4],[1987.4,5.48],[1988.4,6.27],[1989.4,6.64],[1990.4,2.97],[1991.4,14.8],[1992.4,8.41],[1993.4,6.85],[1994.4,13.09],[1995.4,6.81],[1996.4,8.7],[1997.4,2.71],[1998.4,11.17],[1999.4,9.01],[2000.4,4.32],[2001.4,6.21],[2002.4,10.58],[2003.4,18.66],[2004.4,17.03],[2005.4,18.3],[2006.4,18.8],[2007.4,8.57],[2008.4,11.34],[2009.4,10.06],[2010.4,12.48],[2011.4,16.33],[2012.4,15.9],[2013.4,27.05],[2014.4,14.97],[2015.4,10.28],[2016.4,6.25],[2017.4,13.03],[2018.4,3.88],[2019.4,9.98],[2020.4,2.56],[2021.4,1.07],[2022.4,8.79],[2023.4,6.84],[2024.4,2.47],[2025.4,13.01],[2026.4,12.77],[2027.4,18.89],[2028.4,16.79],[2029.4,17.07],[2030.4,8.15],[2031.4,6.75],[2032.4,4.6],[2033.4,9.01],[2034.4,12.35],[2035.4,4.92],[2036.4,11.76],[2037.4,8.54],[2038.4,5.35],[2039.4,6.69],[2040.4,7.04],[2041.4,15.05],[2042.4,7.27],[2043.4,11.21],[2044.4,15.27],[2045.4,19.84],[2046.4,15.16],[2047.4,10.77],[2048.4,8.57],[2049.4,12.89],[2050.4,5.88],[2051.4,8.88],[2052.4,5.61],[2053.4,5.34],[2054.4,5.39],[2055.4,8.09],[2056.4,1.13],[2057.4,2.97],[2058.4,7.81],[2059.4,2.23],[2060.4,3.54],[2061.4,5.63],[2062.4,12.21],[2063.4,6.93],[2064.4,1.27],[2065.4,4.82],[2066.4,2.79],[2067.4,4.51],[2068.4,7.53],[2069.4,2.78],[2070.4,6.23],[2071.4,2.53],[2072.4,5.08],[2073.4,5.03],[2074.4,2.51],[2075.4,5.54],[2076.4,2.33],[2077.4,2.06],[2078.4,1.71],[2079.4,1.99],[2080.4,10.63],[2081.4,7.6],[2082.4,1.64],[2083.4,1.23],[2084.4,3.7],[2085.4,6.82],[2086.4,3.62],[2087.4,5.35],[2088.4,0.85],[2089.4,4.72],[2090.4,2.23],[2091.4,8.63],[2092.4,1.22],[2093.4,3.97],[2094.4,3.16],[2095.4,5.83],[2096.4,4.42],[2097.4,6.54],[2098.4,3.35],[2099.4,6.32],[2100.4,5.05],[2101.4,3.47],[2102.4,2.22],[2103.4,2.88],[2104.4,6.16],[2105.4,5.06],[2106.4,3.29],[2107.4,2.28],[2108.4,6.4],[2109.4,9.32],[2110.4,4.56],[2111.4,5.69],[2112.4,3.6],[2113.4,7.23],[2114.4,4.84],[2115.4,4.56],[2116.4,1.56],[2117.4,5.42],[2118.4,6.09],[2119.4,5.0],[2120.4,3.16],[2121.4,2.31],[2122.4,3.69],[2123.4,4.26],[2124.4,3.97],[2125.4,2.32],[2126.4,3.2],[2127.4,10.74],[2128.4,2.32],[2129.4,4.77],[2130.4,8.12],[2131.4,2.59],[2132.4,5.82],[2133.4,1.88],[2134.4,5.83],[2135.4,3.36],[2136.4,2.68],[2137.4,7.14],[2138.4,6.48],[2139.4,4.54],[2140.4,3.12],[2141.4,4.84],[2142.4,4.9],[2143.4,5.79],[2144.4,5.53],[2145.4,3.98],[2146.4,7.53],[2147.4,3.28],[2148.4,5.27],[2149.4,0.97],[2150.4,3.53],[2151.4,6.38],[2152.4,4.19],[2153.4,4.0],[2154.4,5.74],[2155.4,3.39],[2156.4,2.86],[2157.4,4.79],[2158.4,1.34],[2159.4,0.46],[2160.4,4.92],[2161.4,1.49],[2162.4,1.09],[2163.4,7.68],[2164.4,2.42],[2165.4,4.45],[2166.4,3.06],[2167.4,5.82],[2168.4,3.48],[2169.4,5.06],[2170.4,3.67],[2171.4,9.11],[2172.4,6.08],[2173.4,4.45],[2174.4,10.33],[2175.4,8.49],[2176.4,17.8],[2177.4,9.53],[2178.4,5.03],[2179.4,5.63],[2180.4,1.7],[2181.4,8.32],[2182.4,9.01],[2183.4,3.43],[2184.4,4.35],[2185.4,3.73],[2186.4,1.0],[2187.4,5.57],[2188.4,10.08],[2189.4,14.44],[2190.4,1.44],[2191.4,8.47],[2192.4,5.24],[2193.4,8.14],[2194.4,15.46],[2195.4,2.73],[2196.4,2.29],[2197.4,2.61],[2198.4,7.02],[2199.4,2.85],[2200.4,6.7],[2201.4,2.41],[2202.4,6.63],[2203.4,7.7],[2204.4,9.25],[2205.4,1.47],[2206.4,8.24],[2207.4,13.99],[2208.4,7.22],[2209.4,8.4],[2210.4,0.81],[2211.4,6.48],[2212.4,5.26],[2213.4,3.36],[2214.4,5.95],[2215.4,8.47],[2216.4,10.37],[2217.4,15.57],[2218.4,13.39],[2219.4,4.66],[2220.4,6.96],[2221.4,6.16],[2222.4,2.06],[2223.4,6.17],[2224.4,2.59],[2225.4,6.48],[2226.4,0.71],[2227.4,15.44],[2228.4,13.28],[2229.4,15.83],[2230.4,13.72],[2231.4,5.55],[2232.4,3.98],[2233.4,3.51]],"chipset_max":{"value":128.75,"source":"results/v0.1/session_2020-08-06-US-MTV-2.json :: Pixel4.err_traces.chipset (max horizontal)"},"spp_rms":{"value":5.2,"source":"results/v0.1/session_2020-08-06-US-MTV-2.json :: Pixel4.spp_l1.horiz_rms"},"chipset_rms":{"value":11.62,"source":"results/v0.1/session_2020-08-06-US-MTV-2.json :: Pixel4.chipset.horiz_rms"}},"galileo":{"runs":[{"session":"2020-05-14-US-MTV-1","device":"Pixel4","device_label":"Pixel 4","short":"Pixel 4","gps":6.07,"gps_gal":4.13},{"session":"2020-05-14-US-MTV-1","device":"Pixel4XLModded","device_label":"Pixel 4 XL (modded antenna)","short":"Pixel 4 XL mod","gps":7.05,"gps_gal":5.09},{"session":"2020-06-05-US-MTV-1","device":"Pixel4","device_label":"Pixel 4","short":"Pixel 4","gps":5.88,"gps_gal":9.1},{"session":"2020-06-05-US-MTV-1","device":"Pixel4XL","device_label":"Pixel 4 XL","short":"Pixel 4 XL","gps":6.99,"gps_gal":8.33},{"session":"2020-06-05-US-MTV-1","device":"Pixel4XLModded","device_label":"Pixel 4 XL (modded antenna)","short":"Pixel 4 XL mod","gps":10.37,"gps_gal":11.87},{"session":"2020-09-04-US-SF-1","device":"Mi8","device_label":"Xiaomi Mi 8","short":"Mi 8","gps":4.51,"gps_gal":3.93},{"session":"2020-09-04-US-SF-1","device":"Pixel4","device_label":"Pixel 4","short":"Pixel 4","gps":12.6,"gps_gal":6.92},{"session":"2020-09-04-US-SF-1","device":"Pixel4XL","device_label":"Pixel 4 XL","short":"Pixel 4 XL","gps":7.78,"gps_gal":4.61},{"session":"2020-09-04-US-SF-2","device":"Mi8","device_label":"Xiaomi Mi 8","short":"Mi 8","gps":5.17,"gps_gal":4.54},{"session":"2020-09-04-US-SF-2","device":"Pixel4","device_label":"Pixel 4","short":"Pixel 4","gps":6.98,"gps_gal":6.07},{"session":"2020-09-04-US-SF-2","device":"Pixel4XL","device_label":"Pixel 4 XL","short":"Pixel 4 XL","gps":7.39,"gps_gal":6.27}],"n_runs":11,"n_sessions":4,"median_gps":{"value":6.99,"source":"results/v0.1/gps_only_subset.json :: upper median of gps_only_rms"},"median_gps_gal":{"value":6.07,"source":"results/v0.1/summary.json :: upper median of spp_l1 over the subset runs"},"n_better":8,"worse_day":["2020-06-05-US-MTV-1"]},"audit":[{"id":"A1","what":"Carrier phase used in cycles as if it were metres","effect":"The Hatch filter reset on every epoch, so the smoothed solution was the raw solution; the code-minus-carrier multipath proxy and the ionosphere-free carrier were not meaningful.","affects":["smoothed","iono_free","cmc"],"evidence":"tests/test_obs.py: on a real Pixel 6 RINEX file the carrier changes by the Doppler count in cycles, not in metres."},{"id":"A2","what":"GPS group delay (TGD) read from the wrong column","effect":"The SV-health field was used instead, so TGD (several nanoseconds, a metre or more of range) was never applied, and unhealthy satellites were dropped only by accident.","affects":["spp_l1"],"evidence":"tests/test_nav.py checks both columns against the RINEX 3.04 layout and the broadcast clocks against CODE precise clocks."},{"id":"A3","what":"Galileo group delay ignored, health word misused","effect":"The E1 group delay was never applied. As for GPS, the health word stood in for the delay, so any non-zero health bit dropped the satellite, including bits that only concern the E5 signals the solution does not use.","affects":["spp_l1","galileo"],"evidence":"tests/test_nav.py"},{"id":"A4","what":"Klobuchar model broken and never used","effect":"The function referenced an undefined variable and mixed hours with seconds; the solver was always called without it. The README said the coefficients were unavailable, which is true for the merged BKG file but not for the IGS GPS broadcast file of the same day.","affects":["spp_l1"],"evidence":"tests/test_geodesy.py reproduces RTKLIB's published test values to 1e-8 m."},{"id":"A5","what":"Transmit time ignored the satellite clock","effect":"Satellite positions were evaluated up to about a millisecond off, a few metres along the orbit.","affects":["spp_l1"],"evidence":"tests/test_spp.py recovers a synthetic receiver to a few millimetres."},{"id":"A6","what":"Epochs without Galileo satellites could not be solved","effect":"The Galileo clock column was empty, the normal matrix was singular and the epoch was dropped.","affects":["fix_rate"],"evidence":"tests/test_spp.py solves GPS-only epochs."},{"id":"A7","what":"README numbers that did not match the result files","effect":"'39 drives' were 17 drives and 39 device-runs; '53,983 matched pairs' included runs with no valid comparison (50,067 in the 32 comparable runs); availability '99.7-100%' was 92.9-100%; Galileo helped in '9 of 11' runs, in fact 8 of 11.","affects":["readme"],"evidence":"tests/test_results.py recomputes every README number from the result files."}],"prereg":[{"id":"P1","title":"The Klobuchar model helps","status":"pass","detail":"open-sky median 4.132 m with Klobuchar vs 4.198 m without"},{"id":"P2","title":"Carrier smoothing now works","status":"pass","detail":"median smoothed fraction 0.771; open-sky median 3.502 m vs 4.132 m"},{"id":"P3","title":"The phone's own fix stays ahead","status":"pass","detail":"matched median chipset 1.720 m vs raw 4.507 m"},{"id":"P4","title":"Galileo helps overall","status":"pass","detail":"median 4.185 m GPS+Galileo vs 6.486 m GPS only"},{"id":"P5","title":"The 2020-06-05 Galileo anomaly was a processing defect","status":"pass","detail":"GPS+Galileo not worse on 3 of 3 phones"}],"v02_present":true,"comparison":[{"env":"open","method":"chipset","v01":1.713,"v02":1.713},{"env":"open","method":"spp_l1","v01":5.088,"v02":4.132},{"env":"open","method":"smoothed","v01":5.142,"v02":3.502},{"env":"open","method":"iono_free","v01":17.188,"v02":18.229},{"env":"urban","method":"chipset","v01":1.856,"v02":1.856},{"env":"urban","method":"spp_l1","v01":6.071,"v02":4.658},{"env":"urban","method":"smoothed","v01":6.078,"v02":4.551},{"env":"urban","method":"iono_free","v01":24.848,"v02":25.228}],"repo":"https://github.com/ayatfakhry/phone-gnss-accuracy"}</script>
+<script>(function () {
+  "use strict";
+  var D = JSON.parse(document.getElementById("data").textContent);
+  var NS = "http://www.w3.org/2000/svg";
+  var tip = document.getElementById("tip");
+
+  function $(id) { return document.getElementById(id); }
+  function f2(v) { return v == null ? "–" : v.toFixed(2); }
+  function el(name, attrs, parent) {
+    var n = document.createElementNS(NS, name);
+    for (var k in attrs) n.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(n);
+    return n;
+  }
+  function text(parent, x, y, s, cls, anchor) {
+    var t = el("text", { x: x, y: y, "text-anchor": anchor || "start" }, parent);
+    if (cls) t.setAttribute("class", cls);
+    t.textContent = s;
+    return t;
+  }
+  function svg(w, h, label) {
+    var s = el("svg", { viewBox: "0 0 " + w + " " + h, role: "img", "aria-label": label });
+    return s;
+  }
+  function src() {
+    return Array.prototype.slice.call(arguments).map(function (s) {
+      return "<code>" + s.source.replace(/&/g, "&amp;").replace(/[<]/g, "&lt;") + "<\/code>";
+    }).join(" ");
+  }
+  function showTip(evt, html) {
+    tip.innerHTML = html;
+    tip.hidden = false;
+    var x = evt.clientX + 14, y = evt.clientY + 14;
+    var r = tip.getBoundingClientRect();
+    if (x + r.width > window.innerWidth - 8) x = evt.clientX - r.width - 14;
+    if (y + r.height > window.innerHeight - 8) y = evt.clientY - r.height - 14;
+    tip.style.left = x + "px";
+    tip.style.top = y + "px";
+  }
+  function hideTip() { tip.hidden = true; }
+  function hover(node, html) {
+    node.addEventListener("mousemove", function (e) { showTip(e, html); });
+    node.addEventListener("mouseleave", hideTip);
+    node.setAttribute("tabindex", "0");
+    node.addEventListener("focus", function () {
+      var r = node.getBoundingClientRect();
+      showTip({ clientX: r.right, clientY: r.top }, html);
+    });
+    node.addEventListener("blur", hideTip);
+  }
+  function niceMax(v) {
+    var steps = [5, 10, 15, 20, 30, 40, 60, 80, 100];
+    for (var i = 0; i < steps.length; i++) if (v <= steps[i]) return steps[i];
+    return Math.ceil(v / 50) * 50;
+  }
+  var CHIP = "var(--chip)", RAW = "var(--raw)", GPS = "var(--gps)";
+
+  var H = D.headline, M = D.matched, C = D.counts;
+
+  // ---------- hero ----------
+  $("kicker").textContent = "Google's Android raw GNSS drives, 2020: " + C.sessions.value + " drives, " +
+    C.device_runs.value + " phone recordings, " + C.devices.length + " phone models, NovAtel SPAN reference.";
+  $("lede").innerHTML = "In open sky the phones' own fixes had a median error of <b>" + f2(H.open_chipset.value) +
+    " m<\/b>. A position computed independently from the same phones' raw satellite measurements landed at <b>" +
+    f2(H.open_spp_l1.value) + " m<\/b>: worse on most drives, but steadier on the drive where the phone's own fix broke down.";
+  $("ruler-src").innerHTML = "Median of per-run horizontal RMS error. " + src(H.open_chipset, H.open_spp_l1, H.urban_chipset, H.urban_spp_l1);
+  $("status").innerHTML = D.v02_present
+    ? "These are the v0.1 numbers. The v0.2 rerun is in, and its pre-registered checks are evaluated <a href=\"#rerun\">below<\/a>."
+    : "These are the numbers from the first run (v0.1). A code review found defects that affect the raw solution; they are fixed in v0.2 and the rerun is pending. <a href=\"#review\">What was found<\/a>.";
+
+  (function ruler() {
+    var w = 900, rows = [["Open sky, Mountain View", "open"], ["Urban, San Francisco", "urban"]];
+    var h = 54 + rows.length * 56, x0 = 190, x1 = w - 20;
+    var max = niceMax(Math.max(H.open_spp_l1.value, H.urban_spp_l1.value) * 1.15);
+    var s = svg(w, h, "Median horizontal error in metres, phone fix versus raw solution, by environment");
+    function X(v) { return x0 + (v / max) * (x1 - x0); }
+    el("rect", { x: x0, y: 10, width: x1 - x0, height: 18, fill: "var(--tape)", rx: 2 }, s);
+    for (var m = 0; m <= max; m += 0.5) {
+      var major = Math.abs(m - Math.round(m)) < 1e-9;
+      el("line", { x1: X(m), x2: X(m), y1: 10, y2: major ? 24 : 18, stroke: "#5a4a00", "stroke-width": major ? 1.2 : 0.8 }, s);
+      if (major) text(s, X(m), 42, m + " m", "lbl", "middle");
+    }
+    rows.forEach(function (r, i) {
+      var y = 76 + i * 56, c = H[r[1] + "_chipset"].value, p = H[r[1] + "_spp_l1"].value;
+      text(s, 0, y + 4, r[0], "strong");
+      el("line", { x1: x0, x2: x1, y1: y, y2: y, class: "grid" }, s);
+      el("line", { x1: X(c), x2: X(p), y1: y, y2: y, stroke: "#9aa5b5", "stroke-width": 2 }, s);
+      [[c, CHIP, "Chipset"], [p, RAW, "Raw L1 solution"]].forEach(function (d) {
+        var dot = el("circle", { cx: X(d[0]), cy: y, r: 8, fill: d[1], stroke: "#fff", "stroke-width": 2 }, s);
+        text(s, X(d[0]), y - 14, f2(d[0]) + " m", "strong", "middle");
+        hover(dot, d[2] + ", " + r[0] + ": median " + f2(d[0]) + " m over " + H[r[1] + (d[2] === "Chipset" ? "_chipset_n" : "_spp_l1_n")].value + " runs");
+      });
+    });
+    $("ruler").appendChild(s);
+  })();
+
+  // ---------- run by run ----------
+  (function dumbbell() {
+    var runs = D.runs.filter(function (r) { return r.matched_n > 0; })
+      .sort(function (a, b) { return a.matched_spp - b.matched_spp; });
+    $("runs-text").innerHTML = "Both solutions scored only at the moments when the phone reported a fix, against the reference at that same moment: " +
+      M.pairs.value.toLocaleString("en-US") + " matched pairs in " + M.runs.value + " runs. Median RMS " + f2(M.chipset_median_rms.value) +
+      " m for the phone's fix and " + f2(M.spp_l1_median_rms.value) + " m for the raw solution; median 95th percentile " +
+      f2(M.chipset_median_p95.value) + " m and " + f2(M.spp_l1_median_p95.value) + " m.";
+    $("runs-src").innerHTML = src(M.pairs, M.runs, M.chipset_median_rms, M.spp_l1_median_rms) + " and per-run <code>matched_*_rms<\/code>";
+    var w = 900, rowH = 19, top = 34, x0 = 230, x1 = w - 24, h = top + runs.length * rowH + 14;
+    var max = niceMax(Math.max.apply(null, runs.map(function (r) { return Math.max(r.matched_spp, r.matched_chipset); })));
+    function X(v) { return x0 + (v / max) * (x1 - x0); }
+    var s = svg(w, h, "Per-run RMS error for the phone fix and the raw solution, " + runs.length + " runs");
+    for (var m = 0; m <= max; m += max > 20 ? 5 : 2) {
+      el("line", { x1: X(m), x2: X(m), y1: top - 8, y2: h - 10, class: m === 0 ? "base" : "grid" }, s);
+      text(s, X(m), top - 14, m + " m", null, "middle");
+    }
+    runs.forEach(function (r, i) {
+      var y = top + i * rowH + 6;
+      text(s, x0 - 12, y + 4, r.date.slice(5) + " " + r.drive + "  " + r.short, "lbl", "end");
+      el("line", { x1: X(r.matched_chipset), x2: X(r.matched_spp), y1: y, y2: y, stroke: "#b7c0cc", "stroke-width": 2 }, s);
+      el("circle", { cx: X(r.matched_chipset), cy: y, r: 5, fill: CHIP, stroke: "#fff", "stroke-width": 2 }, s);
+      el("circle", { cx: X(r.matched_spp), cy: y, r: 5, fill: RAW, stroke: "#fff", "stroke-width": 2 }, s);
+      var hit = el("rect", { x: 0, y: y - rowH / 2, width: w, height: rowH, class: "hit" }, s);
+      hover(hit, "<b>" + r.session + "<\/b><br>" + r.device_label + "<br>Chipset " + f2(r.matched_chipset) + " m, raw L1 " +
+        f2(r.matched_spp) + " m<br>" + r.matched_n.toLocaleString("en-US") + " matched epochs");
+    });
+    $("dumbbell").appendChild(s);
+  })();
+
+  // ---------- burst ----------
+  (function trace() {
+    var B = D.burst, cap = 60;
+    var above = B.chipset.filter(function (p) { return p[1] > 10; });
+    var over = B.chipset.filter(function (p) { return p[1] > cap; }).length;
+    var t1 = above.length ? above[0][0] : null, t2 = above.length ? above[above.length - 1][0] : null;
+    $("burst-text").innerHTML = "On " + B.session + " (" + B.device + "), the phone's fix drifted more than 10 m off in " +
+      above.length + " of its samples between " + Math.round(t1 / 60) + " and " + Math.round(t2 / 60) +
+      " minutes into the drive, peaking at " + Math.round(B.chipset_max.value) + " m. The raw solution's RMS for the whole drive was " +
+      f2(B.spp_rms.value) + " m against " + f2(B.chipset_rms.value) + " m for the phone. Values above " + cap +
+      " m (" + over + " chipset samples) are drawn at the top edge.";
+    $("burst-src").innerHTML = src(B.chipset_max, B.spp_rms, B.chipset_rms);
+    var w = 900, h = 320, x0 = 48, x1 = w - 16, y0 = h - 34, y1 = 12;
+    var tmax = Math.max(B.chipset[B.chipset.length - 1][0], B.spp_l1[B.spp_l1.length - 1][0]);
+    function X(t) { return x0 + (t / tmax) * (x1 - x0); }
+    function Y(v) { return y0 - (Math.min(v, cap) / cap) * (y0 - y1); }
+    var s = svg(w, h, "Horizontal error over time for the phone fix and the raw solution");
+    for (var v = 0; v <= cap; v += 10) {
+      el("line", { x1: x0, x2: x1, y1: Y(v), y2: Y(v), class: v === 0 ? "base" : "grid" }, s);
+      text(s, x0 - 8, Y(v) + 4, v + "", null, "end");
+    }
+    for (var m = 0; m * 60 <= tmax; m += 5) {
+      text(s, X(m * 60), h - 14, m + " min", null, "middle");
+    }
+    function path(ser) {
+      return ser.map(function (p, i) { return (i ? "L" : "M") + X(p[0]).toFixed(1) + " " + Y(p[1]).toFixed(1); }).join("");
+    }
+    el("path", { d: path(B.spp_l1), fill: "none", stroke: RAW, "stroke-width": 1.5, "stroke-linejoin": "round" }, s);
+    el("path", { d: path(B.chipset), fill: "none", stroke: CHIP, "stroke-width": 2, "stroke-linejoin": "round" }, s);
+    text(s, x0 + 6, y1 + 10, "horizontal error, m", null, "start");
+    var cross = el("line", { x1: 0, x2: 0, y1: y1, y2: y0, stroke: "#8b96a8", "stroke-dasharray": "3 3", visibility: "hidden" }, s);
+    var hit = el("rect", { x: x0, y: y1, width: x1 - x0, height: y0 - y1, class: "hit" }, s);
+    function nearest(ser, t) {
+      var lo = 0, hi = ser.length - 1;
+      while (hi - lo > 1) { var mid = (lo + hi) >> 1; if (ser[mid][0] <= t) lo = mid; else hi = mid; }
+      return Math.abs(ser[lo][0] - t) <= Math.abs(ser[hi][0] - t) ? ser[lo] : ser[hi];
+    }
+    hit.addEventListener("mousemove", function (e) {
+      var r = s.getBoundingClientRect(), sx = (e.clientX - r.left) * (w / r.width);
+      var t = Math.max(0, Math.min(tmax, ((sx - x0) / (x1 - x0)) * tmax));
+      var c = nearest(B.chipset, t), p = nearest(B.spp_l1, t);
+      cross.setAttribute("x1", X(t)); cross.setAttribute("x2", X(t)); cross.setAttribute("visibility", "visible");
+      showTip(e, (t / 60).toFixed(1) + " min<br>Chipset " + f2(c[1]) + " m<br>Raw L1 " + f2(p[1]) + " m");
+    });
+    hit.addEventListener("mouseleave", function () { cross.setAttribute("visibility", "hidden"); hideTip(); });
+    $("trace").appendChild(s);
+  })();
+
+  // ---------- Galileo ----------
+  (function slope() {
+    var G = D.galileo;
+    $("gal-text").innerHTML = "On a subset of " + G.n_sessions + " drives (" + G.n_runs + " phone recordings), the raw solution was run twice with identical settings, " +
+      "once with GPS alone and once with GPS and Galileo. The median RMS went from " + f2(G.median_gps.value) + " m to " + f2(G.median_gps_gal.value) +
+      " m, and Galileo helped in " + G.n_better + " of " + G.n_runs + " recordings. The exceptions are all on " + G.worse_day.join(", ") +
+      ", where every phone got worse. v0.1 did not apply Galileo group delays and placed satellites at slightly wrong transmit times, so whether that day survives the fixes is one of the pre-registered checks.";
+    $("gal-src").innerHTML = src(G.median_gps, G.median_gps_gal);
+    var runs = G.runs, w = 900, rowH = 24, top = 34, x0 = 230, x1 = w - 24, h = top + runs.length * rowH + 10;
+    var max = niceMax(Math.max.apply(null, runs.map(function (r) { return Math.max(r.gps, r.gps_gal); })));
+    function X(v) { return x0 + (v / max) * (x1 - x0); }
+    var s = svg(w, h, "GPS only versus GPS and Galileo, per recording");
+    for (var m = 0; m <= max; m += 2) {
+      el("line", { x1: X(m), x2: X(m), y1: top - 8, y2: h - 6, class: m === 0 ? "base" : "grid" }, s);
+      text(s, X(m), top - 14, m + " m", null, "middle");
+    }
+    runs.forEach(function (r, i) {
+      var y = top + i * rowH + 8, worse = r.gps_gal >= r.gps;
+      text(s, x0 - 12, y + 4, r.session.slice(5, 10) + " " + r.session.slice(14) + "  " + r.short, worse ? "strong" : "lbl", "end");
+      el("line", { x1: X(r.gps), x2: X(r.gps_gal), y1: y, y2: y, stroke: worse ? "var(--ink-2)" : "#b7c0cc", "stroke-width": 2 }, s);
+      el("circle", { cx: X(r.gps), cy: y, r: 5.5, fill: GPS, stroke: "#fff", "stroke-width": 2 }, s);
+      el("circle", { cx: X(r.gps_gal), cy: y, r: 5.5, fill: RAW, stroke: "#fff", "stroke-width": 2 }, s);
+      var hit = el("rect", { x: 0, y: y - rowH / 2, width: w, height: rowH, class: "hit" }, s);
+      hover(hit, "<b>" + r.session + "<\/b><br>" + r.device_label + "<br>GPS only " + f2(r.gps) + " m<br>GPS and Galileo " + f2(r.gps_gal) + " m");
+    });
+    $("slope").appendChild(s);
+  })();
+
+  // ---------- audit and pre-registered checks ----------
+  D.audit.forEach(function (a) {
+    var li = document.createElement("li");
+    li.innerHTML = "<span class=\"id\">" + a.id + "<\/span><div><h3><\/h3><p class=\"eff\"><\/p><p class=\"ev\"><\/p><\/div>";
+    li.querySelector("h3").textContent = a.what;
+    li.querySelector(".eff").textContent = a.effect;
+    li.querySelector(".ev").textContent = "Test: " + a.evidence;
+    $("audit").appendChild(li);
+  });
+  D.prereg.forEach(function (p) {
+    var li = document.createElement("li");
+    var cls = p.status.replace(/ /g, "-");
+    li.innerHTML = "<span class=\"id\">" + p.id + "<\/span><span class=\"t\"><\/span><span class=\"pill " + cls + "\"><\/span><span class=\"detail\"><\/span>";
+    li.querySelector(".t").textContent = p.title;
+    li.querySelector(".pill").textContent = p.status;
+    li.querySelector(".detail").textContent = p.detail;
+    $("prereg").appendChild(li);
+  });
+  if (D.comparison) {
+    var t = "<h3>Median per-run RMS, v0.1 against v0.2 (m)<\/h3><div class=\"table-wrap compare\"><table><thead><tr><th>Environment<\/th><th>Method<\/th><th class=\"num\">v0.1<\/th><th class=\"num\">v0.2<\/th><\/tr><\/thead><tbody>";
+    D.comparison.forEach(function (c) {
+      t += "<tr><td>" + c.env + "<\/td><td>" + c.method + "<\/td><td class=\"num\">" + f2(c.v01) + "<\/td><td class=\"num\">" + f2(c.v02) + "<\/td><\/tr>";
+    });
+    $("compare").innerHTML = t + "<\/tbody><\/table><\/div>";
+  }
+
+  // ---------- table ----------
+  (function table() {
+    var tbody = document.querySelector("#runs-table tbody"), fEnv = $("f-env"), fDev = $("f-dev");
+    var devs = {};
+    D.runs.forEach(function (r) { devs[r.device] = r.device_label; });
+    Object.keys(devs).sort().forEach(function (d) {
+      var o = document.createElement("option"); o.value = d; o.textContent = devs[d]; fDev.appendChild(o);
+    });
+    var sortKey = "session", dir = 1;
+    function render() {
+      var rows = D.runs.filter(function (r) {
+        return (!fEnv.value || r.env === fEnv.value) && (!fDev.value || r.device === fDev.value);
+      }).slice().sort(function (a, b) {
+        var x = a[sortKey], y = b[sortKey];
+        if (x == null) return 1; if (y == null) return -1;
+        return (x < y ? -1 : x > y ? 1 : 0) * dir;
+      });
+      tbody.innerHTML = rows.map(function (r) {
+        return "<tr><td>" + r.session + "<\/td><td>" + r.device_label + "<\/td><td class=\"num\">" + f2(r.chipset) +
+          "<\/td><td class=\"num\">" + f2(r.spp_l1) + "<\/td><td class=\"num\">" + (r.fix_rate == null ? "–" : (r.fix_rate * 100).toFixed(1) + "%") +
+          "<\/td><td class=\"num\">" + (r.sats_l1 == null ? "–" : r.sats_l1) + "<\/td><\/tr>";
+      }).join("");
+      $("f-count").textContent = rows.length + " of " + D.runs.length + " runs";
+    }
+    document.querySelectorAll("#runs-table th").forEach(function (th) {
+      th.addEventListener("click", function () {
+        var k = th.getAttribute("data-k");
+        dir = sortKey === k ? -dir : 1; sortKey = k;
+        document.querySelectorAll("#runs-table th").forEach(function (o) { o.removeAttribute("aria-sort"); });
+        th.setAttribute("aria-sort", dir > 0 ? "ascending" : "descending");
+        render();
+      });
+    });
+    fEnv.addEventListener("change", render);
+    fDev.addEventListener("change", render);
+    render();
+  })();
+})();
+</script>
+</body>
+</html>

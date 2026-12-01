@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How far off is a phone's position? Smartphone GNSS against survey-grade truth</title>
+<meta name="description" content="Phone GNSS fixes and an independent raw-measurement solution, measured against a NovAtel SPAN reference on Google's Android raw GNSS drives.">
+<meta property="og:title" content="How far off is a phone's position?">
+<meta property="og:description" content="Smartphone GNSS fixes and a raw-measurement solution, measured against survey-grade truth on Google's Android raw GNSS drives. Open source, every number traceable to a result file.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="__PAGES__">
+<meta property="og:image" content="__PAGES__social-card.png">
+<meta name="twitter:card" content="summary_large_image">
+<style>__CSS__</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <a class="brand" href="#top">phone-gnss-accuracy</a>
+  <nav aria-label="Sections">
+    <a href="#runs">Run by run</a><a href="#burst">When the fix breaks</a><a href="#galileo">Galileo</a>
+    <a href="#review">Code review</a><a href="#rerun">Rerun checks</a><a href="#table">All runs</a>
+    <a href="#method">Method</a><a href="__REPO__">Code</a>
+  </nav>
+</div></header>
+
+<main id="top">
+<header class="hero"><div class="wrap">
+  <p class="kicker" id="kicker"></p>
+  <h1>How far off is a phone's position?</h1>
+  <p class="lede measure" id="lede"></p>
+  <figure class="ruler-fig">
+    <div id="ruler" class="ruler" role="img"></div>
+    <figcaption class="legend">
+      <span><i class="key chip"></i>The phone's own fix (chipset)</span>
+      <span><i class="key raw"></i>This project's solution from raw L1 pseudoranges</span>
+    </figcaption>
+    <p class="src" id="ruler-src"></p>
+  </figure>
+  <p class="status measure" id="status"></p>
+</div></header>
+
+<section id="runs"><div class="wrap">
+  <h2>Run by run, at the same moments</h2>
+  <p class="measure" id="runs-text"></p>
+  <div class="chart" id="dumbbell"></div>
+  <div class="legend">
+    <span><i class="key chip"></i>Chipset RMS</span>
+    <span><i class="key raw"></i>Raw L1 solution RMS</span>
+  </div>
+  <p class="src" id="runs-src"></p>
+</div></section>
+
+<section id="burst"><div class="wrap">
+  <h2>When the phone's own fix breaks</h2>
+  <p class="measure" id="burst-text"></p>
+  <div class="chart" id="trace"></div>
+  <div class="legend">
+    <span><i class="key chip line"></i>Chipset horizontal error</span>
+    <span><i class="key raw line"></i>Raw L1 solution horizontal error</span>
+  </div>
+  <p class="src" id="burst-src"></p>
+</div></section>
+
+<section id="galileo"><div class="wrap">
+  <h2>Does adding Galileo help?</h2>
+  <p class="measure" id="gal-text"></p>
+  <div class="chart" id="slope"></div>
+  <div class="legend">
+    <span><i class="key gps"></i>GPS only</span>
+    <span><i class="key raw"></i>GPS and Galileo</span>
+  </div>
+  <p class="src" id="gal-src"></p>
+</div></section>
+
+<section id="review"><div class="wrap">
+  <h2>What a line-by-line code review found</h2>
+  <p class="measure">Every number above comes from the first run of the pipeline (v0.1). Reviewing the code before publishing turned up the defects below. They are fixed in v0.2, each with a test that fails on the old behaviour. The comparison between the phone's fix and the raw solution survives, with the raw solution expected to improve; the carrier-smoothed and ionosphere-free results of v0.1 do not, so they are not shown on this page.</p>
+  <ol class="audit" id="audit"></ol>
+</div></section>
+
+<section id="rerun"><div class="wrap">
+  <h2>Checks written before the rerun</h2>
+  <p class="measure">What the v0.2 run should show was written down before it happened, in <a href="__REPO__/blob/main/PREREGISTRATION.md">PREREGISTRATION.md</a>. This section evaluates the checks from the v0.2 result files as soon as they exist, and reports failures the same way as passes.</p>
+  <ul class="prereg" id="prereg"></ul>
+  <div id="compare"></div>
+</div></section>
+
+<section id="table"><div class="wrap">
+  <h2>All device-runs</h2>
+  <div class="filters" role="group" aria-label="Filter runs">
+    <label>Environment <select id="f-env"><option value="">All</option><option value="open">Open sky (Mountain View)</option><option value="urban">Urban (San Francisco)</option></select></label>
+    <label>Phone <select id="f-dev"><option value="">All</option></select></label>
+    <span class="count" id="f-count" aria-live="polite"></span>
+  </div>
+  <div class="table-wrap">
+    <table id="runs-table">
+      <thead><tr>
+        <th scope="col" data-k="session">Drive</th><th scope="col" data-k="device_label">Phone</th>
+        <th scope="col" data-k="chipset" class="num">Chipset RMS (m)</th><th scope="col" data-k="spp_l1" class="num">Raw L1 RMS (m)</th>
+        <th scope="col" data-k="fix_rate" class="num">Raw solution availability</th><th scope="col" data-k="sats_l1" class="num">Median satellites used</th>
+      </tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+  <p class="small">A dash means the run has no usable comparison for that column: the chipset log is missing or partial, or the drive's reference could not be time-aligned. Those runs are left out rather than patched. Click a column heading to sort.</p>
+</div></section>
+
+<section id="method"><div class="wrap two">
+  <div>
+    <h2>Method</h2>
+    <ul class="plain" id="method-list">
+      <li>RINEX 3 raw measurements from the phones, GPS and Galileo, L1/E1 code pseudoranges, signal strength of at least 22 dB-Hz.</li>
+      <li>Satellite orbits and clocks from the daily broadcast navigation file, evaluated at the transmit time with the Earth-rotation correction.</li>
+      <li>Weighted least squares per epoch: weights from signal strength and elevation, 10 degree elevation mask, one receiver clock per constellation, outlier exclusion, Saastamoinen troposphere. Version 0.2 adds the Klobuchar ionosphere model and the corrections listed in the code review.</li>
+      <li>Errors in a local east-north-up frame against the 10 Hz NovAtel SPAN reference, linearly interpolated. Per-run root-mean-square error; medians across runs are upper medians, so each one is a real run.</li>
+    </ul>
+  </div>
+  <div>
+    <h2>Limits</h2>
+    <ul class="plain">
+      <li>Broadcast orbits and clocks, single-frequency code only: no RTK, no carrier ambiguity resolution, no sensor fusion. The raw-solution numbers describe exactly this setup.</li>
+      <li>The phone's own fix is a black box; fixes with any quality flag of one or more are accepted.</li>
+      <li>Only six urban device-runs, on one day, so the urban medians are thin.</li>
+      <li>The Mi 8 chipset logs hold far fewer fixes than the Pixel logs, so its matched comparisons rest on fewer points.</li>
+    </ul>
+    <h2>Data</h2>
+    <p class="small">Google, Android smartphones high accuracy GNSS datasets, CC BY 4.0. Fu, Khider and van Diggelen, "Android Raw GNSS Measurement Datasets for Precise Positioning," ION GNSS+ 2020, pp. 1925-1937, doi:10.33012/2020.17628. No dataset files are redistributed in the repository.</p>
+  </div>
+</div></section>
+</main>
+
+<footer><div class="wrap">
+  <p><a href="__REPO__">Source code, tests and result files</a>. Page built from <code>results/</code> by <code>dashboard/build.py</code>, version __VERSION__.</p>
+</div></footer>
+
+<div class="tip" id="tip" role="status" aria-live="polite" hidden></div>
+<script id="data" type="application/json">__DATA__</script>
+<script>__APP__</script>
+</body>
+</html>

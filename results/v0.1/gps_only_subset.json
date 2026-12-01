@@ -1,0 +1,68 @@
+{
+ "2020-05-14-US-MTV-1/Pixel4XLModded": {
+  "gps_only_rms": 7.045269103820561,
+  "gps_only_p95": 12.509546506809887,
+  "fix_rate_gps_only": 0.9943,
+  "median_sats_gps_only": 7
+ },
+ "2020-05-14-US-MTV-1/Pixel4": {
+  "gps_only_rms": 6.071526887219803,
+  "gps_only_p95": 11.40610486600799,
+  "fix_rate_gps_only": 0.9988,
+  "median_sats_gps_only": 7
+ },
+ "2020-06-05-US-MTV-1/Pixel4XLModded": {
+  "gps_only_rms": 10.371584406503578,
+  "gps_only_p95": 17.365854565639303,
+  "fix_rate_gps_only": 0.9991,
+  "median_sats_gps_only": 9
+ },
+ "2020-06-05-US-MTV-1/Pixel4XL": {
+  "gps_only_rms": 6.9879912201071015,
+  "gps_only_p95": 9.817988592658836,
+  "fix_rate_gps_only": 0.9995,
+  "median_sats_gps_only": 9
+ },
+ "2020-06-05-US-MTV-1/Pixel4": {
+  "gps_only_rms": 5.884029259697117,
+  "gps_only_p95": 10.876226613738773,
+  "fix_rate_gps_only": 0.998,
+  "median_sats_gps_only": 9
+ },
+ "2020-09-04-US-SF-1/Mi8": {
+  "gps_only_rms": 4.511397721375252,
+  "gps_only_p95": 7.42885837279451,
+  "fix_rate_gps_only": 0.9988,
+  "median_sats_gps_only": 8
+ },
+ "2020-09-04-US-SF-1/Pixel4XL": {
+  "gps_only_rms": 7.782015538692232,
+  "gps_only_p95": 12.169614864764881,
+  "fix_rate_gps_only": 1.0,
+  "median_sats_gps_only": 8
+ },
+ "2020-09-04-US-SF-1/Pixel4": {
+  "gps_only_rms": 12.602076230629383,
+  "gps_only_p95": 18.367012663599024,
+  "fix_rate_gps_only": 0.9989,
+  "median_sats_gps_only": 7
+ },
+ "2020-09-04-US-SF-2/Mi8": {
+  "gps_only_rms": 5.169539025726148,
+  "gps_only_p95": 8.727595665272702,
+  "fix_rate_gps_only": 0.9984,
+  "median_sats_gps_only": 8
+ },
+ "2020-09-04-US-SF-2/Pixel4XL": {
+  "gps_only_rms": 7.385231101617144,
+  "gps_only_p95": 14.10774435656281,
+  "fix_rate_gps_only": 0.996,
+  "median_sats_gps_only": 9
+ },
+ "2020-09-04-US-SF-2/Pixel4": {
+  "gps_only_rms": 6.982052098222728,
+  "gps_only_p95": 11.52756551158455,
+  "fix_rate_gps_only": 0.997,
+  "median_sats_gps_only": 8
+ }
+}

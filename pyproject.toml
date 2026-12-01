@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "phonegnss"
+version = "0.2.0"
+description = "Smartphone GNSS accuracy against survey-grade truth, with a from-scratch single-point positioning engine"
+readme = "README.md"
+license = { text = "MIT" }
+authors = [{ name = "Ayat Fakhry" }]
+requires-python = ">=3.10"
+dependencies = []
+
+[project.optional-dependencies]
+test = ["pytest>=7"]
+dashboard = ["streamlit>=1.50", "altair>=5", "pandas>=2"]
+
+[project.urls]
+Homepage = "https://ayatfakhry.github.io/phone-gnss-accuracy/"
+Source = "https://github.com/ayatfakhry/phone-gnss-accuracy"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
