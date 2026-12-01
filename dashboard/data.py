@@ -180,12 +180,15 @@ def load():
     f1 = "results/v0.1/summary.json"
     env = s1["by_environment"]
 
+    v02 = _load("v0.2/summary.json") if _exists("v0.2/summary.json") else None
+    hs, hf = (v02, "results/v0.2/summary.json") if v02 else (s1, f1)
+    henv = hs["by_environment"]
     headline = {}
     for e in ("open", "urban"):
         for m in ("chipset", "spp_l1"):
-            st = env[e][m]
-            headline[f"{e}_{m}"] = sourced(round(st["median"], 2), f1, f"by_environment.{e}.{m}.median")
-            headline[f"{e}_{m}_n"] = sourced(st["n"], f1, f"by_environment.{e}.{m}.n")
+            st = henv[e][m]
+            headline[f"{e}_{m}"] = sourced(round(st["median"], 2), hf, f"by_environment.{e}.{m}.median")
+            headline[f"{e}_{m}_n"] = sourced(st["n"], hf, f"by_environment.{e}.{m}.n")
 
     m = s1["matched"]
     matched = {k: sourced(v, f1, f"matched.{k}") for k, v in m.items()}
@@ -258,7 +261,6 @@ def load():
         "worse_day": sorted({r["session"] for r in gal if r["gps_gal"] >= r["gps"]}),
     }
 
-    v02 = _load("v0.2/summary.json") if _exists("v0.2/summary.json") else None
     comparison = None
     if v02:
         comparison = []
